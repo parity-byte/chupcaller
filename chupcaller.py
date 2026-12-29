@@ -186,7 +186,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "serve":
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
+        class _StaticHandler(http.server.SimpleHTTPRequestHandler):
+            extensions_map = {
+                **http.server.SimpleHTTPRequestHandler.extensions_map,
+                ".webp": "image/webp",
+                ".woff2": "font/woff2",
+                ".svg": "image/svg+xml",
+            }
+
+        handler = functools.partial(_StaticHandler, directory=str(ROOT))
         with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
             print(f"ChupCaller running locally at http://127.0.0.1:{args.port}  (Ctrl+C to stop)")
             try:

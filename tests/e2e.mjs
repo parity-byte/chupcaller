@@ -293,9 +293,12 @@ async function run() {
 
     const heroLines = await evalJs(`(() => {
       const h = document.querySelector('.hero-title');
-      return Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight));
+      return { lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), text: h.innerText };
     })()`);
-    check('Hero headline fits cleanly on 2 lines at 1440px', () => assert.ok(heroLines <= 2, `lines=${heroLines}`));
+    check('Hero headline is universal and fits cleanly on 2 lines at 1440px', () => {
+      assert.ok(heroLines.lines <= 2, `lines=${heroLines.lines}`);
+      assert.match(heroLines.text, /Stop spam calls in India/i);
+    });
 
     const footerLinks = await evalJs(`[...document.querySelectorAll('footer a')].map(a => a.getAttribute('href'))`);
     check('Footer includes GitHub and LinkedIn links', () => {
@@ -337,10 +340,14 @@ async function run() {
 
     await evalJs(`location.hash = '#/sms'`);
     await waitMs(220);
-    const smsHrefs = await evalJs(`[...document.querySelectorAll('a[href^="sms:"]')].map(a => a.getAttribute('href'))`);
-    check('Step 2 includes TRAI 1909 BLOCK 1 and BLOCK 3 links', () => {
-      assert.ok(smsHrefs.includes('sms:1909?body=BLOCK%201'));
-      assert.ok(smsHrefs.includes('sms:1909?body=BLOCK%203'));
+    const smsInfo = await evalJs(`({
+      hrefs: [...document.querySelectorAll('a[href^="sms:"]')].map(a => a.getAttribute('href')),
+      chakshuVisible: (() => { const a = document.querySelector('a[href*="ucc-complaint.jsp"]'); return !!(a && a.offsetParent !== null); })()
+    })`);
+    check('Step 2 includes TRAI 1909 links and always-visible Chakshu link', () => {
+      assert.ok(smsInfo.hrefs.includes('sms:1909?body=BLOCK%201'));
+      assert.ok(smsInfo.hrefs.includes('sms:1909?body=BLOCK%203'));
+      assert.equal(smsInfo.chakshuVisible, true);
     });
 
     await evalJs(`location.hash = '#/companies'`);
@@ -365,6 +372,19 @@ async function run() {
     await waitMs(100);
     const clearedText = await evalJs(`document.getElementById('continue-picks').innerText`);
     check('Clear unselects all companies', () => assert.match(clearedText, /Skip emails/));
+
+    await evalJs(`(() => {
+      const s = document.getElementById('company-search');
+      s.value = 'NoSuchLoanApp';
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await waitMs(100);
+    const suggestHref = await evalJs(`document.getElementById('suggest-company')?.getAttribute('href') || ''`);
+    check('Empty search offers pre-filled GitHub link to suggest missing company', () => {
+      assert.match(suggestHref, /^https:\/\/github\.com\/parity-byte\/chupcaller\/issues\/new\?title=/);
+    });
+    await evalJs(`document.getElementById('clear-search').click()`);
+    await waitMs(80);
 
     // Pick 3 specific companies: Avanse, Paisabazaar, KreditBee
     for (const id of ['avanse', 'paisabazaar', 'kreditbee']) {
@@ -461,6 +481,18 @@ async function run() {
       assert.equal(returnedCheck.doneDots, 1);
     });
 
+    // #/done post-send reply templates
+    await evalJs(`location.hash = '#/done'`);
+    await waitMs(180);
+    const doneInfo = await evalJs(`({ text: document.body.innerText, hasIdTpl: !!document.getElementById('tpl-id'), has30Tpl: !!document.getElementById('tpl-30') })`);
+    check('#/done provides ID-refusal and 30-day follow-up reply templates', () => {
+      assert.equal(doneInfo.hasIdTpl, true);
+      assert.equal(doneInfo.has30Tpl, true);
+      assert.match(doneInfo.text, /Aadhaar\/PAN ID/);
+      assert.match(doneInfo.text, /silent for 30 days/);
+    });
+    await shot('desktop-done');
+
     // Desktop For Devs & AI prompt check
     await evalJs(`location.hash = '#/devs'`);
     await waitMs(220);
@@ -519,7 +551,7 @@ async function run() {
     if (cdp) cdp.close();
     if (chromeProc) chromeProc.kill('SIGKILL');
     server.close();
-    rmSync(userDataDir, { recursive: true, force: true });
+    try { rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* ignore temp cleanup race */ }
   }
 
   if (failures.length > 0) {

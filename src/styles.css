@@ -390,13 +390,16 @@ button, input, textarea { font-family: inherit; color: inherit; }
 }
 
 .hero-title {
-  font-size: clamp(2.1rem, 1.25rem + 3vw, 3.6rem);
+  font-size: clamp(2rem, 1.1rem + 2.2vw, 3.05rem);
   font-weight: 800;
   letter-spacing: -0.04em;
-  line-height: 1.05;
+  line-height: 1.07;
   margin: 0 0 var(--s-4);
 }
 .hero-title .soft { color: var(--safe); display: block; }
+@media (min-width: 1024px) {
+  .hero-title { white-space: nowrap; }
+}
 
 .hero-copy {
   font-size: 1.08rem;
@@ -1071,6 +1074,8 @@ details.more-info p { margin: var(--s-2) 0 0; font-size: 0.88rem; color: var(--m
 .small { font-size: 0.86rem; }
 .share-lead { margin: 0.35rem 0 0.9rem; }
 .row-gap { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.row-center { justify-content: center; }
+.after-card { margin-top: var(--s-4); }
 
 /* Footer */
 .footline {

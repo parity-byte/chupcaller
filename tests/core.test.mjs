@@ -183,7 +183,11 @@ test('UI copy stays free of em dashes, DPDP preview toggle, and consumer jargon'
   assert.doesNotMatch(configJs, /\u2014/, 'src/config.js should not contain em dashes');
   assert.doesNotMatch(appJs, /Preview 13 May 2027/i, 'DPDP preview toggle must stay out of the UI');
   assert.doesNotMatch(appJs, /dev-drawer/i, 'Floating dev drawer must stay removed');
-  assert.doesNotMatch(appJs, /batch option|batch send|open next 3|restricted-scope|security audit|desktop oauth/i, 'Consumer UI must use plain language, not dev jargon');
+  assert.doesNotMatch(appJs, /batch option|batch send|open next 3|restricted-scope|security audit|desktop oauth|Just 1909 SMS/i, 'Consumer UI must use plain language, not dev/insider jargon');
+  assert.match(appJs, /Stop spam calls in India\./);
+  assert.match(appJs, /Quick DND \(20 sec\)/);
+  assert.match(appJs, /If they ask for Aadhaar\/PAN ID/);
+  assert.match(appJs, /If they stay silent for 30 days/);
 });
 
 test('Public links, AI setup guide, and Vercel static config are valid', () => {

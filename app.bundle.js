@@ -441,18 +441,18 @@ function renderHome() {
       <div class="hero-grid">
         <div>
           <h1 class="hero-title">
-            Keep interview calls.
-            <span class="soft">Quiet the loan spam.</span>
+            Stop spam calls in India.
+            <span class="soft">Keep real calls ringing.</span>
           </h1>
           <p class="hero-copy">
-            Stop loan, study-abroad, and cold sales calls in India using TRAI 1909 SMS and ready-to-send privacy emails.
+            Quiet loan, study-abroad, and cold sales calls. Bank OTPs, family, and interview calls keep ringing.
           </p>
           <div class="hero-cta-row">
             <a class="btn btn-primary btn-lg" href="#/pick-type">Start free</a>
-            <a class="btn btn-outline btn-lg" href="#/sms">Just 1909 SMS</a>
+            <a class="btn btn-outline btn-lg" href="#/sms">Quick DND (20 sec)</a>
           </div>
           <div class="hero-facts">
-            <span>Free for India</span>
+            <span>Free</span>
             <span>No login</span>
             <span>Stays on your device</span>
           </div>
@@ -460,7 +460,7 @@ function renderHome() {
 
         <div class="hero-art-wrap">
           <div class="hero-art-frame">
-            <img class="hero-illustration" src="assets/hero-filter.webp" width="320" height="320" alt="Phone letting interview call ring while blocking spam calls">
+            <img class="hero-illustration" src="assets/hero-filter.webp" width="320" height="320" fetchpriority="high" decoding="async" alt="Phone letting an important call ring while blocking spam calls">
           </div>
         </div>
       </div>
@@ -603,9 +603,9 @@ function renderSms() {
         <p class="step-count">Step 2 of 5</p>
       </div>
       <h1 class="step-title">Fastest fix: SMS 1909.</h1>
-      <p class="step-sub">Stops registered <code>140xx</code> promo calls in 20 seconds.</p>
+      <p class="step-sub">Free official TRAI DND message. Stops registered <code>140xx</code> promo calls.</p>
 
-      <div class="reassure">Bank OTPs and regular recruiter numbers still ring.</div>
+      <div class="reassure">Bank OTPs, family, and regular recruiter numbers still ring.</div>
 
       <div class="sms-list">
         ${items.map((item) => `
@@ -622,13 +622,11 @@ function renderSms() {
         `).join('')}
       </div>
 
-      <details class="more-info">
-        <summary>Random 10-digit callers still calling?</summary>
-        <p>
-          Report them within 30 days on <a href="https://www.sancharsaathi.gov.in/sfc/Home/ucc-complaint.jsp" target="_blank" rel="noopener noreferrer">Sanchar Saathi Chakshu</a>.
-          Undo 1909 anytime with <code>UNBLOCK 91</code> or <code>UNBLOCK 93</code>.
-        </p>
-      </details>
+      <p class="muted small">
+        Random 10-digit callers still calling? Report within 30 days on
+        <a href="https://www.sancharsaathi.gov.in/sfc/Home/ucc-complaint.jsp" target="_blank" rel="noopener noreferrer">Sanchar Saathi Chakshu</a>.
+        Undo anytime with <code>UNBLOCK 91</code> or <code>UNBLOCK 93</code>.
+      </p>
 
       <div class="step-nav">
         <a class="btn btn-text" href="#/pick-type">&larr; Back</a>
@@ -660,10 +658,17 @@ function renderCompanies() {
     grouped.get(e.category).push(e);
   }
 
+  const cfg = typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG : {};
+  const addUrl = cfg.repoUrl
+    ? `${cfg.repoUrl}/issues/new?title=${encodeURIComponent(`Add company: ${state.search.trim()}`)}&body=${encodeURIComponent('Company name:\nOfficial privacy/grievance page (https://):\nCategory (loans / study abroad / cold sales / directory):\n')}`
+    : '';
   const groupHtml = filtered.length === 0
     ? `<div class="empty-box">
         <p><strong>No match for "${escapeHtml(state.search)}".</strong></p>
-        <button type="button" class="btn btn-outline btn-sm" id="clear-search">Clear search</button>
+        <div class="row-gap row-center">
+          <button type="button" class="btn btn-outline btn-sm" id="clear-search">Clear search</button>
+          ${addUrl ? `<a class="btn btn-primary btn-sm" id="suggest-company" href="${escapeHtml(addUrl)}" target="_blank" rel="noopener noreferrer">Suggest "${escapeHtml(state.search.trim())}" on GitHub</a>` : ''}
+        </div>
       </div>`
     : [...grouped.entries()].map(([catKey, items]) => {
         const title = state.catalog.categories[catKey]?.label || catKey;
@@ -804,7 +809,7 @@ function renderYou() {
           <label class="switch-row">
             <input type="checkbox" id="f-remember" ${state.remember ? 'checked' : ''}>
             <span class="switch-ui" aria-hidden="true"></span>
-            <span>Save on this device only</span>
+            <span>Save progress on this device only</span>
           </label>
         </form>
       </div>
@@ -882,7 +887,7 @@ function renderSend() {
   stage.innerHTML = `
     <section class="step-wrap view-enter">
       <div class="step-top-row">
-        <p class="step-count">Step 5 of 5 &middot; ${idx + 1} of ${queue.length}${doneCount ? ` &middot; ${doneCount} sent` : ''}</p>
+        <p class="step-count">Step 5 of 5 &middot; ${idx + 1} of ${queue.length}${doneCount ? ` &middot; ${doneCount} done` : ''}</p>
         <a class="mini-link" href="#/send-faster">Send faster &rarr;</a>
       </div>
 
@@ -900,7 +905,7 @@ function renderSend() {
           <div class="badges">
             ${entity.rbi_regulated ? '<span class="tag tag-safe">RBI CMS (30d)</span>' : ''}
             ${isFormOnly ? '<span class="tag tag-warn">Web form</span>' : ''}
-            ${isDone ? '<span class="tag tag-safe">Sent</span>' : ''}
+            ${isDone ? '<span class="tag tag-safe">Done</span>' : ''}
           </div>
         </div>
 
@@ -960,7 +965,7 @@ ${escapeHtml(draft.body)}</pre>
 
       <div class="step-nav">
         <button type="button" class="btn btn-text" id="q-prev">${idx === 0 ? '&larr; Details' : '&larr; Previous'}</button>
-        <button type="button" class="btn btn-primary" id="q-done-next">${hasNext ? 'Sent, next &rarr;' : 'Finish &rarr;'}</button>
+        <button type="button" class="btn btn-primary" id="q-done-next">${hasNext ? 'Done, next &rarr;' : 'Finish &rarr;'}</button>
       </div>
     </section>
   `;
@@ -1087,7 +1092,7 @@ function renderSendFaster() {
       <p class="step-sub">One tap per company opens Gmail without getting blocked by your browser.</p>
 
       <div class="card">
-        ${emailQueue.length ? `<p class="muted small"><strong>${remaining} left</strong>. Tap each button to open a ready Gmail draft and press Send.</p>` : ''}
+        ${emailQueue.length ? `<p class="muted small"><strong>${remaining} left</strong>. Tap each button to open Gmail and press Send.${!state.remember ? ' Turn on <em>Save progress</em> in Step 4 if finishing later.' : ''}</p>` : ''}
         ${listHtml}
       </div>
 
@@ -1154,8 +1159,11 @@ function renderDone() {
   const queue = queueEntities();
   const sentCount = queue.filter((e) => state.sentIds.has(e.id)).length;
   const msg = sentCount > 0
-    ? `${sentCount} ${sentCount === 1 ? 'company' : 'companies'} handled. Job calls stayed safe.`
-    : 'Your 1909 shortcuts are ready anytime.';
+    ? `${sentCount} ${sentCount === 1 ? 'company' : 'companies'} opened. Job calls stayed safe.`
+    : 'Your 1909 DND shortcuts are ready anytime.';
+
+  const idRefusal = 'Hello,\n\nI cannot share a government ID photo (like Aadhaar or PAN) over email. Please verify my request using the contact details already on record and stop all promotional calls, SMS, and marketing sharing.\n\nThank you.';
+  const followUp30 = 'Hello,\n\nFollowing up on my opt-out and data deletion request from 30 days ago. Please confirm in writing that my details are removed from promotional lists. If this is unresolved, I may escalate through official channels (such as RBI CMS at cms.rbi.org.in for regulated lenders).\n\nThank you.';
 
   stage.innerHTML = `
     <section class="step-wrap view-enter">
@@ -1180,8 +1188,24 @@ function renderDone() {
         </div>
       </div>
 
-      <div class="card">
-        <strong>Know someone stuck with loan calls?</strong>
+      <details class="more-info">
+        <summary>If they ask for Aadhaar/PAN ID</summary>
+        <div class="code-box">
+          <pre id="tpl-id">${escapeHtml(idRefusal)}</pre>
+          <button type="button" class="mini-copy" data-copy-tpl="tpl-id">Copy</button>
+        </div>
+      </details>
+
+      <details class="more-info">
+        <summary>If they stay silent for 30 days</summary>
+        <div class="code-box">
+          <pre id="tpl-30">${escapeHtml(followUp30)}</pre>
+          <button type="button" class="mini-copy" data-copy-tpl="tpl-30">Copy</button>
+        </div>
+      </details>
+
+      <div class="card after-card">
+        <strong>Know someone flooded with spam calls?</strong>
         <p class="muted small share-lead">Send them this page. Free, no login, two minutes.</p>
         <div class="row-gap">
           <button type="button" class="btn btn-primary" id="share-btn">Share link</button>
@@ -1192,11 +1216,18 @@ function renderDone() {
     </section>
   `;
 
+  stage.querySelectorAll('[data-copy-tpl]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pre = document.getElementById(btn.getAttribute('data-copy-tpl'));
+      if (pre) copyText(pre.textContent, 'Copied reply template');
+    });
+  });
+
   document.getElementById('share-btn').addEventListener('click', async () => {
     const isHttp = location.protocol.startsWith('http');
     const shareData = {
       title: 'ChupCaller',
-      text: 'Keep interview calls ringing, quiet Indian loan spam. Free, runs on your device.',
+      text: 'Stop Indian spam calls while keeping real calls ringing. Free, runs on your device.',
       ...(isHttp ? { url: location.href.split('#')[0] } : {}),
     };
     if (navigator.share) {
