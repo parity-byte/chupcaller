@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { selectEntities, renderLetter, buildMailLinks, buildSmsLink, escapeHtml, buildFollowUpIcs } from '../src/core.js';
+import {
+  selectEntities,
+  renderLetter,
+  buildMailLinks,
+  buildSmsLink,
+  escapeHtml,
+  buildFollowUpIcs,
+  formatIndianPhone,
+  buildGoogleCalendarUrl,
+  buildCsvExport,
+} from '../src/core.js';
 
 const catalog = JSON.parse(
   readFileSync(new URL('../data/india_entities.json', import.meta.url), 'utf8')
@@ -45,7 +55,7 @@ test('renderLetter includes phone number only when explicitly opted in for that 
   assert.doesNotMatch(without.body, /9876543210/);
 
   const withPhone = renderLetter(entity, profile, { todayIST: '2026-12-29', includePhone: true });
-  assert.match(withPhone.body, /9876543210/);
+  assert.match(withPhone.body, /\+91 98765 43210/);
 });
 
 test('renderLetter adds RBI CMS escalation note only for RBI-regulated entities', () => {
@@ -128,7 +138,47 @@ test('core.js matches shared contract cases', () => {
       includePhone: tc.include_phone,
     });
     assert.equal(out.dpdpActive, tc.expect_dpdp, tc.name);
-    if (tc.include_phone) assert.ok(out.body.includes(tc.profile.phone), tc.name);
-    else assert.equal(out.body.includes(tc.profile.phone), false, tc.name);
+    const formatted = formatIndianPhone(tc.profile.phone);
+    if (tc.include_phone) assert.ok(out.body.includes(formatted), tc.name);
+    else assert.equal(out.body.includes(formatted), false, tc.name);
   }
+});
+
+test('formatIndianPhone defaults to +91 formatting for 10-digit Indian mobiles', () => {
+  assert.equal(formatIndianPhone(''), '');
+  assert.equal(formatIndianPhone('9876543210'), '+91 98765 43210');
+  assert.equal(formatIndianPhone('+91 98765-43210'), '+91 98765 43210');
+  assert.equal(formatIndianPhone('09876543210'), '+91 98765 43210');
+  assert.equal(formatIndianPhone('919876543210'), '+91 98765 43210');
+});
+
+test('renderLetter formats opted-in phone with +91 prefix', () => {
+  const entity = catalog.entities.find((e) => e.id === 'avanse');
+  const out = renderLetter(entity, { name: 'Asha Rao', email: 'asha@example.com', phone: '9876543210' }, { todayIST: '2026-12-29', includePhone: true });
+  assert.match(out.body, /- Phone: \+91 98765 43210/);
+});
+
+test('buildGoogleCalendarUrl creates a zero-OAuth 30-day event link', () => {
+  const url = buildGoogleCalendarUrl('Paisabazaar', '2026-12-29', 30);
+  assert.ok(url.startsWith('https://calendar.google.com/calendar/render?'));
+  assert.match(url, /action=TEMPLATE/);
+  assert.match(url, /dates=20270128%2F20270129/);
+  assert.match(url, /Paisabazaar/);
+});
+
+test('buildCsvExport escapes quotes and omits phone unless opted in', () => {
+  const e = catalog.entities.find((x) => x.id === 'paisabazaar');
+  const csvNoPhone = buildCsvExport([e], { name: 'Asha "A" Rao', email: 'asha@example.com', phone: '9876543210' }, { todayIST: '2026-12-29' });
+  assert.doesNotMatch(csvNoPhone, /98765/);
+  assert.match(csvNoPhone, /- Name: Asha ""A"" Rao/);
+  assert.match(csvNoPhone, /^"Company","Channel","To \/ Form URL","Subject","Body","Source URL"\r\n"Paisabazaar","email"/);
+});
+
+test('UI copy stays free of em dashes and DPDP preview toggle', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const appJs = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /\u2014/, 'index.html should not contain em dashes');
+  assert.doesNotMatch(appJs, /\u2014/, 'src/app.js should not contain em dashes');
+  assert.doesNotMatch(appJs, /Preview 13 May 2027/i, 'DPDP preview toggle must stay out of the UI');
+  assert.doesNotMatch(appJs, /dev-drawer/i, 'Floating dev drawer must stay removed');
 });

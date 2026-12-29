@@ -63,13 +63,13 @@ class ChupCallerParityAndRepoTests(unittest.TestCase):
         with redirect_stdout(buf):
             rc = chupcaller.main(["draft", "--id", "avanse", "--name", "Asha Rao", "--email", "asha@example.com", "--phone", "9876543210"])
         self.assertEqual(rc, 0)
-        self.assertNotIn("9876543210", buf.getvalue())
+        self.assertNotIn("98765 43210", buf.getvalue())
 
         buf = io.StringIO()
         with redirect_stdout(buf):
             rc = chupcaller.main(["draft", "--id", "avanse", "--name", "Asha Rao", "--email", "asha@example.com", "--phone", "9876543210", "--include-phone"])
         self.assertEqual(rc, 0)
-        self.assertIn("9876543210", buf.getvalue())
+        self.assertIn("+91 98765 43210", buf.getvalue())
 
     def test_sms_links_match_trai_1909_codes(self) -> None:
         self.assertEqual(chupcaller.build_sms_link("1"), "sms:1909?body=BLOCK%201")

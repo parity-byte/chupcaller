@@ -20,8 +20,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run JS core + data + leak tests
+      - name: Run JS core + data + copy hygiene tests
         run: node --test tests/core.test.mjs
       - name: Run Python Termux CLI + parity + bundle freshness + leak tests
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
+      - name: Run headless Chrome E2E tests (file:// + HTTP + responsive + CSP)
+        run: |
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          if [ -n "$CHROME" ]; then
+            CHROME_PATH="$CHROME" node tests/e2e.mjs
+          else
+            echo "Chrome not installed on runner; skipping E2E."
+          fi
 

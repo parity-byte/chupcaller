@@ -39,6 +39,20 @@ def select_entities(entities: list[dict[str, Any]], categories: list[str] | None
     ]
 
 
+def format_indian_phone(raw: str) -> str:
+    clean = str(raw or "").strip()
+    if not clean:
+        return ""
+    digits = "".join(ch for ch in clean if ch.isdigit())
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) == 10:
+        return f"+91 {digits[:5]} {digits[5:]}"
+    return clean
+
+
 def render_letter(
     entity: dict[str, Any],
     name: str,
@@ -52,7 +66,7 @@ def render_letter(
     dpdp_active = day >= DPDP_START_DATE
     clean_name = name.strip()
     clean_email = email.strip()
-    clean_phone = phone.strip() if include_phone else ""
+    clean_phone = format_indian_phone(phone) if include_phone else ""
 
     if not dpdp_active:
         legal = (
