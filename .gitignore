@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+outbox/
+state.json
+state.bak
+*.eml
+send.html
+forms.html
+.env
+

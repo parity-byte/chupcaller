@@ -1,0 +1,27 @@
+[
+  {
+    "name": "paisabazaar_pre_dpdp_no_phone",
+    "entity_id": "paisabazaar",
+    "profile": { "name": "Asha Rao", "email": "asha@example.com", "phone": "9876543210" },
+    "today": "2026-12-29",
+    "include_phone": false,
+    "expect_dpdp": false
+  },
+  {
+    "name": "bajaj_post_dpdp_with_phone_and_rbi",
+    "entity_id": "bajaj-finserv",
+    "profile": { "name": "Asha Rao", "email": "asha@example.com", "phone": "9876543210" },
+    "today": "2027-05-13",
+    "include_phone": true,
+    "expect_dpdp": true
+  },
+  {
+    "name": "shiksha_pre_dpdp_no_phone",
+    "entity_id": "shiksha",
+    "profile": { "name": "Asha Rao", "email": "asha@example.com", "phone": "9876543210" },
+    "today": "2027-05-12",
+    "include_phone": false,
+    "expect_dpdp": false
+  }
+]
+
