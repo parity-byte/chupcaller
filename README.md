@@ -13,6 +13,10 @@ Loan offers, study-abroad promos, and cold sales calls quieted with TRAI `1909` 
 
 **[Open ChupCaller](https://chupcaller.vercel.app)** · [GitHub](https://github.com/parity-byte/chupcaller) · [Quick Start](#quick-start-browser) · [AI Assistant Setup](#or-let-an-ai-assistant-set-it-up) · [What Their Replies Mean](#what-their-replies-mean) · [Termux CLI](#termux--terminal-cli)
 
+<br>
+
+<img src="assets/preview.jpg" alt="ChupCaller web app showing Stop spam calls in India, Quick DND (20 sec), and interactive call-filter preview" width="100%">
+
 </div>
 
 > **Policy & Legal Timing (read first)**
@@ -29,19 +33,13 @@ Existing global data-removal tools target US/EU brokers, and random Indian "spam
 
 ## Quick Start (Browser)
 
-Open `index.html` directly, use the hosted site, or run locally:
+Open **[chupcaller.vercel.app](https://chupcaller.vercel.app)** on your phone or laptop. Nothing to install, no account needed.
 
-```bash
-python3 chupcaller.py serve
-```
-
-Then visit `http://127.0.0.1:8765`. Each screen handles one step:
-
-1. **What's calling you? (`#/pick-type`)** — Tap loan offers, study-abroad promos, cold sales, or directories. **Keep job calls safe** stays **ON** by default (Naukri and Lusha stay hidden).
-2. **Quick DND (`#/sms`)** — Tap official `1909` SMS links (`BLOCK 1` loans/banks, `BLOCK 3` education, `BLOCK PROMO`). Stops registered `140xx` promo calls without blocking bank OTPs or personal numbers.
-3. **Pick who calls you (`#/companies`)** — Search, pick individual companies, or use `Select all` / `Clear` (global and per group). If a company is missing, click **Suggest on GitHub**.
-4. **Your details (`#/you`)** — Name, email, and optional mobile with default `+91` prefix. Saving progress to `localStorage` is opt-in and OFF by default.
-5. **Send (`#/send` or `#/send-faster`)** — Send one by one (with per-company phone toggle, **1-click Google Calendar 30-day alert**, and `.ics` download for Apple/Outlook Calendar), **or** switch to **Send faster** for direct 1-tap Gmail draft links (browser popup-blocker safe) and **Download spreadsheet** (Excel / Google Sheets).
+1. **What's calling you?** — Pick loan offers, study-abroad promos, cold sales, or directories. **Keep job calls safe** stays **ON** by default (Naukri and Lusha stay hidden).
+2. **Quick DND (20 sec)** — Tap official `1909` SMS links (`BLOCK 1` loans/banks, `BLOCK 3` education, `BLOCK PROMO`). Stops registered `140xx` promo calls without blocking bank OTPs or personal numbers.
+3. **Pick who calls you** — Search, pick individual companies, or use `Select all` / `Clear`. If one is missing, click **Suggest on GitHub**.
+4. **Your details** — Name, email, and optional mobile with default `+91` prefix. Saving progress locally is OFF by default.
+5. **Send** — Go one by one (with per-company phone toggle, 1-click Google Calendar 30-day alert, and `.ics` download for Apple/Outlook), **or** tap **Send faster** for direct 1-tap Gmail draft links and a spreadsheet download (Excel / Google Sheets).
 
 ## Or let an AI assistant set it up
 
@@ -81,7 +79,7 @@ python3 chupcaller.py serve
 | *"We removed / suppressed your data"* | Request acknowledged as done | Save the reply; keep your 30-day reminder |
 | *"We found no records"* | They say they don't hold your details | Close it out |
 | *"We received your request"* | Automated ticket receipt | Keep the 30-day clock running |
-| *"Please send Aadhaar / PAN / ID photo"* | Asking for extra sensitive ID over email | Use the copy-paste **ID refusal** template on `#/done` |
+| *"Please send Aadhaar / PAN / ID photo"* | Asking for extra sensitive ID over email | Use the copy-paste **ID refusal** template on the final step |
 | *"Use our web form"* | They require a portal/CAPTCHA | Submit it yourself; never share extra optional fields |
 | *Silent for 30 days* | No resolution | Send the **30-day follow-up** template; for RBI-regulated lenders/banks, file free at [cms.rbi.org.in](https://cms.rbi.org.in) (`14440`) |
 
@@ -119,15 +117,8 @@ python3 chupcaller.py serve
 ## Where your data lives
 
 - **By default:** Nowhere. Close the tab and everything in memory is gone.
-- **If you flip "Save progress on this device only" ON:** Saved only in your browser's `localStorage`. Click **Clear my data** on `#/done` or `#/devs` anytime to wipe it.
-- **Optional Google Sign-In:** Marked *Coming soon (optional)* on `#/send-faster`. If you want local automated Gmail sending today using your own Google Desktop OAuth, see upstream [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers#gmail-with-google-sign-in).
-
-## Hosting on Vercel (Free Tier)
-
-[`vercel.json`](vercel.json) runs ChupCaller as a pure static Edge site (~196 KB total, zero serverless functions, `cleanUrls`, immutable caching for `assets/`, strict security headers matching `index.html`).
-
-- **Public links (`src/config.js`):** Configured for [`github.com/parity-byte/chupcaller`](https://github.com/parity-byte/chupcaller) and [`linkedin.com/in/parth-ag`](https://www.linkedin.com/in/parth-ag). Edit and run `python3 scripts/build.py` anytime.
-- **Privacy vs. analytics:** `connect-src 'self'` keeps zero external requests. Enabling Vercel Web Analytics later would add an external script request and require loosening CSP.
+- **If you flip "Save progress on this device only" ON:** Saved only in your browser's `localStorage`. Click **Clear my data** anytime to wipe it.
+- **Optional Google Sign-In:** Marked *Coming soon (optional)* under **Send faster**. If you want local automated Gmail sending today using your own Google Desktop OAuth, see upstream [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers#gmail-with-google-sign-in).
 
 ## Run tests (zero dependencies)
 
@@ -142,7 +133,8 @@ Checks JS↔Python byte-for-byte parity, `+91` formatting, `Select all`/`Clear`/
 
 ## Docs, License & Credits
 
-- **Docs:** [`PRODUCT.md`](PRODUCT.md) · [`DESIGN.md`](DESIGN.md) · [`GLOSSARY.md`](GLOSSARY.md) · [`docs/adr/`](docs/adr/) · [`docs/upstream-pr-notes.md`](docs/upstream-pr-notes.md) · [`AI-SETUP.md`](AI-SETUP.md)
+- **Run locally without the hosted site:** Run `python3 chupcaller.py serve` (or open `index.html` directly). Self-hosting configs (`vercel.json`) are included if you fork the repo.
+- **Docs:** [`PRODUCT.md`](PRODUCT.md) · [`DESIGN.md`](DESIGN.md) · [`GLOSSARY.md`](GLOSSARY.md) · [`docs/adr/`](docs/adr/) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`AI-SETUP.md`](AI-SETUP.md)
 - **License:** MIT — see [`LICENSE`](LICENSE). Adapted from patterns in [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) (`The fuck_data_brokers contributors`, featured by SavvyNik).
 - **Assets:** Self-hosted OFL fonts (`Bricolage Grotesque`, `Instrument Sans` under [`assets/fonts/`](assets/fonts/)), CC0-1.0 icons (`github.svg`, `gmail.svg` under [`assets/icons/`](assets/icons/)), [`assets/bg-signal.svg`](assets/bg-signal.svg), and [`assets/hero-filter.webp`](assets/hero-filter.webp).
 - **Author:** [Parth Agrawal (`parity-byte`)](https://github.com/parity-byte) · [LinkedIn](https://www.linkedin.com/in/parth-ag)

@@ -1311,7 +1311,7 @@ node tests/e2e.mjs</pre>
           ${cfg.repoUrl ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(cfg.repoUrl)}" target="_blank" rel="noopener noreferrer"><img class="btn-icon icon-ink" src="assets/icons/github.svg" alt="">GitHub</a>` : ''}
           ${cfg.linkedinUrl ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(cfg.linkedinUrl)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>` : ''}
         </div>
-        <a class="btn btn-primary" href="#/pick-type">Start user flow &rarr;</a>
+        <a class="btn btn-primary" href="#/pick-type">Start ChupCaller &rarr;</a>
       </div>
     </section>
   `;
