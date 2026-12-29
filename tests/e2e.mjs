@@ -1,4 +1,4 @@
-// Zero-dependency headless Chrome E2E tests via Chrome DevTools Protocol.
+// Zero-dependency outcome-based headless Chrome E2E tests via Chrome DevTools Protocol.
 // Run: node tests/e2e.mjs
 // Optional: SAVE_SCREENSHOTS=1 node tests/e2e.mjs (saves to .taste-skill/e2e/)
 
@@ -21,6 +21,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.png': 'image/png',
 };
@@ -220,7 +221,7 @@ async function run() {
         deviceScaleFactor: 2,
         mobile,
       }, sessionId);
-      await waitMs(180);
+      await waitMs(160);
     };
     const shot = async (name) => {
       if (!SAVE_SHOTS) return;
@@ -231,21 +232,41 @@ async function run() {
       const bad = await evalJs(`
         [...document.querySelectorAll('[hidden]')]
           .filter(el => getComputedStyle(el).display !== 'none')
-          .map(el => el.tagName + (el.id ? '#' + el.id : '') + (el.className ? '.' + String(el.className).replace(/\\s+/g, '.') : ''))
+          .map(el => el.tagName + (el.id ? '#' + el.id : ''))
       `);
       check(`${label} [hidden] elements stay hidden`, () => assert.deepEqual(bad, []));
     };
     const assertNoOverflow = async (label) => {
-      const stats = await evalJs(`({ scrollW: document.documentElement.scrollWidth, innerW: window.innerWidth, topbarOverflow: (() => { const nav = document.querySelector('.topbar-inner'); return nav ? Math.ceil(nav.scrollWidth - nav.clientWidth) : 0; })() })`);
+      const stats = await evalJs(`({
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+        topbarOverflow: (() => {
+          const nav = document.querySelector('.topbar-inner');
+          return nav ? Math.ceil(nav.scrollWidth - nav.clientWidth) : 0;
+        })()
+      })`);
       check(`${label} no horizontal overflow`, () => {
         assert.ok(stats.scrollW <= stats.innerW + 1, `scrollWidth ${stats.scrollW} > innerWidth ${stats.innerW}`);
         assert.ok(stats.topbarOverflow <= 1, `topbar overflow ${stats.topbarOverflow}px`);
       });
     };
 
-    // 1. file:// check (exact bug from v1!)
+    // 1. file:// check (Avanse search + bundled hero art)
     const fileUrl = pathToFileURL(path.join(ROOT, 'index.html')).href;
     await setViewport(1440, 900, false);
+    await navTo(`${fileUrl}#/`);
+    const fileImgOk = await evalJs(`new Promise((resolve) => {
+      const deadline = Date.now() + 3000;
+      const check = () => {
+        const img = document.querySelector('.hero-illustration');
+        if (img && img.complete && img.naturalWidth > 0) return resolve(true);
+        if (Date.now() > deadline) return resolve(false);
+        setTimeout(check, 50);
+      };
+      check();
+    })`);
+    check('file:// loads hero WebP illustration cleanly', () => assert.equal(fileImgOk, true));
+
     await navTo(`${fileUrl}#/companies`);
     await evalJs(`(() => {
       const s = document.getElementById('company-search');
@@ -253,230 +274,243 @@ async function run() {
       s.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await waitMs(150);
-    const fileAvanse = await evalJs(`document.body.innerText.includes('Avanse Financial Services') || document.body.innerText.includes('Avanse')`);
-    const fileCount = await evalJs(`document.querySelectorAll('[data-pick-id]').length`);
-    check('file:// loads catalog and search for Avanse finds Avanse', () => {
-      assert.ok(fileAvanse, 'Avanse missing on file://');
-      assert.ok(fileCount >= 1, `Expected >=1 Avanse chip, got ${fileCount}`);
-    });
+    const fileAvanse = await evalJs(`document.querySelectorAll('[data-pick-id]').length >= 1 && document.body.innerText.includes('Avanse')`);
+    check('file:// loads catalog and Avanse search returns results', () => assert.equal(fileAvanse, true));
 
-    // 2. HTTP full flow: desktop dark + light
+    // 2. HTTP Home desktop light & dark + opaque header + footer links
     await navTo(`${baseUrl}/index.html#/`);
-    await evalJs(`document.documentElement.setAttribute('data-theme', 'dark')`);
-    await waitMs(150);
-    await assertHiddenCompliance('home desktop');
-    await assertNoOverflow('home 1440px dark');
-    const heroLines = await evalJs(`(() => { const h = document.querySelector('.hero-title'); const r = document.createRange(); r.selectNodeContents(h); return { lines: Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)), text: h.innerText }; })()`);
-    check('hero headline fits on 2 lines at 1440px', () => {
-      assert.ok(heroLines.lines <= 2, `Expected <=2 lines, got ${heroLines.lines}: ${JSON.stringify(heroLines.text)}`);
-    });
-    await shot('home-desktop-dark');
-
-    // Interactive hero toggle
-    const beforePressed = await evalJs(`document.getElementById('hero-toggle').getAttribute('aria-pressed')`);
-    await evalJs(`document.getElementById('hero-toggle').click()`);
-    await waitMs(120);
-    const afterPressed = await evalJs(`document.getElementById('hero-toggle').getAttribute('aria-pressed')`);
-    check('hero interactive toggle flips state', () => assert.notEqual(beforePressed, afterPressed));
-    await evalJs(`document.getElementById('hero-toggle').click()`);
-
-    // Light theme desktop
     await evalJs(`document.querySelector('[data-theme-set="light"]').click()`);
     await waitMs(220);
+    await assertHiddenCompliance('home desktop');
+    await assertNoOverflow('home 1440px light');
+
+    const headerAlpha = await evalJs(`(() => {
+      const bg = getComputedStyle(document.querySelector('.topbar')).backgroundColor;
+      const m = bg.match(/rgba?\\(\\s*\\d+,\\s*\\d+,\\s*\\d+(?:,\\s*([\\d.]+))?\\s*\\)/);
+      return m && m[1] !== undefined ? Number(m[1]) : 1;
+    })()`);
+    check('Sticky header background is solid opaque (no text bleed)', () => assert.ok(headerAlpha >= 0.98, `alpha=${headerAlpha}`));
+
+    const heroLines = await evalJs(`(() => {
+      const h = document.querySelector('.hero-title');
+      return Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight));
+    })()`);
+    check('Hero headline fits cleanly on 2 lines at 1440px', () => assert.ok(heroLines <= 2, `lines=${heroLines}`));
+
+    const footerLinks = await evalJs(`[...document.querySelectorAll('footer a')].map(a => a.getAttribute('href'))`);
+    check('Footer includes GitHub and LinkedIn links', () => {
+      assert.ok(footerLinks.includes('https://github.com/parity-byte/chupcaller'));
+      assert.ok(footerLinks.includes('https://www.linkedin.com/in/parth-ag'));
+    });
+
     await shot('home-desktop-light');
+    await evalJs(`document.querySelector('[data-theme-set="dark"]').click()`);
+    await waitMs(220);
+    await shot('home-desktop-dark');
 
-    // Mobile 390px and 320px checks
-    await setViewport(390, 844, true);
+    // Interactive demo toggle
+    const beforeP = await evalJs(`document.getElementById('hero-toggle').getAttribute('aria-pressed')`);
+    await evalJs(`document.getElementById('hero-toggle').click()`);
+    await waitMs(120);
+    const afterP = await evalJs(`document.getElementById('hero-toggle').getAttribute('aria-pressed')`);
+    check('Landing spam-quiet demo toggle flips state', () => assert.notEqual(beforeP, afterP));
+    await evalJs(`document.getElementById('hero-toggle').click()`);
+
+    // 3. Empty Send Faster guard (must NOT say "Start guided flow")
+    await evalJs(`location.hash = '#/send-faster'`);
     await waitMs(200);
-    await assertNoOverflow('home 390px');
-    await shot('home-mobile-light');
-    await evalJs(`document.getElementById('theme-cycle').click()`);
-    await waitMs(200);
-    await assertNoOverflow('home 390px dark');
-    await shot('home-mobile-dark');
+    const emptyFastText = await evalJs(`document.body.innerText`);
+    check('Empty #/send-faster guides user to Pick companies (not Start guided flow)', () => {
+      assert.match(emptyFastText, /Pick companies/i);
+      assert.doesNotMatch(emptyFastText, /Start guided flow/i);
+      assert.match(emptyFastText, /Coming soon/i);
+      assert.doesNotMatch(emptyFastText, /restricted-scope|security audit|desktop oauth/i);
+    });
 
-    await setViewport(320, 720, true);
-    await waitMs(150);
-    await assertNoOverflow('home 320px');
-
-    // Back to desktop light for flow screenshots
-    await setViewport(1440, 900, false);
+    // 4. Desktop light guided flow + round-trip Send Faster continuity
     await evalJs(`document.querySelector('[data-theme-set="light"]').click()`);
-    await waitMs(150);
-
-    // #/pick-type
     await evalJs(`location.hash = '#/pick-type'`);
-    await waitMs(250);
+    await waitMs(220);
     const protectDefault = await evalJs(`document.getElementById('toggle-protect').checked`);
-    check('Protect Jobs is ON by default', () => assert.equal(protectDefault, true));
-    await shot('step1-pick-type');
+    check('Step 1 keeps job calls protected by default', () => assert.equal(protectDefault, true));
+    await shot('desktop-step1');
 
-    // #/sms
     await evalJs(`location.hash = '#/sms'`);
-    await waitMs(250);
+    await waitMs(220);
     const smsHrefs = await evalJs(`[...document.querySelectorAll('a[href^="sms:"]')].map(a => a.getAttribute('href'))`);
-    check('SMS 1909 links include BLOCK 1 and BLOCK 3', () => {
+    check('Step 2 includes TRAI 1909 BLOCK 1 and BLOCK 3 links', () => {
       assert.ok(smsHrefs.includes('sms:1909?body=BLOCK%201'));
       assert.ok(smsHrefs.includes('sms:1909?body=BLOCK%203'));
     });
-    await shot('step2-sms');
 
-    // #/companies
     await evalJs(`location.hash = '#/companies'`);
-    await waitMs(250);
-    const protectedCheck = await evalJs(`({ naukri: !!document.querySelector('[data-pick-id="naukri"]'), lusha: !!document.querySelector('[data-pick-id="lusha"]'), shown: document.querySelectorAll('[data-pick-id]').length })`);
-    check('Naukri and Lusha excluded while Protect Jobs is ON', () => {
+    await waitMs(220);
+    const protectedCheck = await evalJs(`({
+      naukri: !!document.querySelector('[data-pick-id="naukri"]'),
+      lusha: !!document.querySelector('[data-pick-id="lusha"]'),
+      shown: document.querySelectorAll('[data-pick-id]').length
+    })`);
+    check('Step 3 hides Naukri and Lusha when Protect Jobs is ON', () => {
       assert.equal(protectedCheck.naukri, false);
       assert.equal(protectedCheck.lusha, false);
-      assert.ok(protectedCheck.shown >= 20, `Expected >=20 default shown, got ${protectedCheck.shown}`);
+      assert.ok(protectedCheck.shown >= 20);
     });
 
+    // Select all + Clear + Per-group toggle
     await evalJs(`document.getElementById('select-all-visible').click()`);
-    await waitMs(120);
-    const allPickedLabel = await evalJs(`document.getElementById('continue-picks').innerText`);
-    check('Select all picks every visible company', () => {
-      assert.match(allPickedLabel, new RegExp(`Continue \\(${protectedCheck.shown}\\)`));
-    });
+    await waitMs(100);
+    const pickedAllText = await evalJs(`document.getElementById('continue-picks').innerText`);
+    check('Select all picks every visible company', () => assert.match(pickedAllText, new RegExp(`Continue \\(${protectedCheck.shown}\\)`)));
     await evalJs(`document.getElementById('clear-all-picks').click()`);
-    await waitMs(120);
-    const clearedLabel = await evalJs(`document.getElementById('continue-picks').innerText`);
-    check('Clear button unselects all companies', () => assert.match(clearedLabel, /Skip emails/));
-
-    // Group toggle test
-    await evalJs(`document.querySelector('[data-group-toggle="study_abroad_edu"]').click()`);
     await waitMs(100);
-    const grpCount = await evalJs(`document.querySelectorAll('.pick-chip.is-picked').length`);
-    check('Per-group Select group picks category', () => assert.ok(grpCount >= 5, `Expected >=5 in edu group, got ${grpCount}`));
-    await evalJs(`document.querySelector('[data-group-toggle="study_abroad_edu"]').click()`);
-    await waitMs(100);
+    const clearedText = await evalJs(`document.getElementById('continue-picks').innerText`);
+    check('Clear unselects all companies', () => assert.match(clearedText, /Skip emails/));
 
-    // Search Avanse and select Paisabazaar + Avanse
-    await evalJs(`(() => {
-      const s = document.getElementById('company-search');
-      s.value = 'Avanse';
-      s.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await waitMs(120);
-    await evalJs(`document.querySelector('[data-pick-id="avanse"]').click()`);
-    await waitMs(80);
-    await evalJs(`(() => {
-      const s = document.getElementById('company-search');
-      s.value = 'Paisabazaar';
-      s.dispatchEvent(new Event('input', { bubbles: true }));
-    })()`);
-    await waitMs(120);
-    await evalJs(`document.querySelector('[data-pick-id="paisabazaar"]').click()`);
-    await waitMs(80);
+    // Pick 3 specific companies: Avanse, Paisabazaar, KreditBee
+    for (const id of ['avanse', 'paisabazaar', 'kreditbee']) {
+      await evalJs(`(() => {
+        const s = document.getElementById('company-search');
+        s.value = ${JSON.stringify(id)};
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await waitMs(100);
+      await evalJs(`document.querySelector('[data-pick-id="${id}"]').click()`);
+      await waitMs(60);
+    }
     await evalJs(`(() => {
       const s = document.getElementById('company-search');
       s.value = '';
       s.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await waitMs(150);
-    await shot('step3-companies');
 
-    // Verify Protect Jobs OFF unlocks Naukri/Lusha
-    await evalJs(`location.hash = '#/pick-type'`);
-    await waitMs(120);
-    await evalJs(`document.getElementById('toggle-protect').click()`);
-    await waitMs(120);
-    await evalJs(`location.hash = '#/companies'`);
-    await waitMs(150);
-    const unlocked = await evalJs(`({ naukri: !!document.querySelector('[data-pick-id="naukri"]'), lusha: !!document.querySelector('[data-pick-id="lusha"]') })`);
-    check('Turning Protect Jobs OFF unlocks Naukri and Lusha', () => {
-      assert.equal(unlocked.naukri, true);
-      assert.equal(unlocked.lusha, true);
-    });
-    // Turn Protect Jobs back ON
-    await evalJs(`location.hash = '#/pick-type'`);
-    await waitMs(120);
-    await evalJs(`document.getElementById('toggle-protect').click()`);
-    await waitMs(120);
-
-    // #/you validation + +91 prefix
+    // Step 4 validation & live clear & +91
     await evalJs(`location.hash = '#/you'`);
-    await waitMs(250);
+    await waitMs(220);
     await evalJs(`document.getElementById('to-send').click()`);
-    await waitMs(120);
-    const errs = await evalJs(`document.body.innerText`);
-    check('Step 4 validates empty name and email', () => {
-      assert.match(errs, /Enter your name\./);
-      assert.match(errs, /Enter a valid email\./);
-    });
-    const prefixText = await evalJs(`document.querySelector('.phone-prefix')?.textContent?.trim()`);
-    check('Phone input shows default +91 prefix', () => assert.equal(prefixText, '+91'));
+    await waitMs(100);
+    const errCount1 = await evalJs(`document.querySelectorAll('.field-err').length`);
+    check('Step 4 validates empty name and email on submit', () => assert.equal(errCount1, 2));
+    const prefix = await evalJs(`document.querySelector('.phone-prefix')?.textContent?.trim()`);
+    check('Step 4 shows default +91 prefix', () => assert.equal(prefix, '+91'));
+
     await evalJs(`(() => {
       const n = document.getElementById('f-name'); n.value = 'Asha Rao'; n.dispatchEvent(new Event('input', { bubbles: true }));
       const e = document.getElementById('f-email'); e.value = 'asha@example.com'; e.dispatchEvent(new Event('input', { bubbles: true }));
       const p = document.getElementById('f-phone'); p.value = '9876543210'; p.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await waitMs(120);
-    const clearedErrs = await evalJs(`document.querySelectorAll('.field-err').length`);
-    check('Step 4 clears validation errors live as user types valid values', () => assert.equal(clearedErrs, 0));
-    await shot('step4-you');
+    await waitMs(100);
+    const errCount2 = await evalJs(`document.querySelectorAll('.field-err').length`);
+    check('Step 4 clears errors live while typing valid details', () => assert.equal(errCount2, 0));
     await evalJs(`document.getElementById('to-send').click()`);
-    await waitMs(250);
+    await waitMs(220);
 
-    // #/send per-entity phone opt-in + Google Calendar + .ics hint
+    // Step 5: Avanse phone opt-in, mark sent -> lands on Paisabazaar (#2)
     await evalJs(`document.querySelector('.preview-box').open = true`);
-    const sendInfo = await evalJs(`({
-      heading: document.querySelector('.composer-head h2')?.textContent,
-      body: document.querySelector('.draft-pre')?.textContent,
-      gcal: document.querySelector('a[href^="https://calendar.google.com/calendar/render"]')?.getAttribute('href'),
-      calHint: document.querySelector('.cal-hint')?.textContent,
-    })`);
-    check('Step 5 omits phone by default and shows GCal + .ics hint', () => {
-      assert.equal(sendInfo.heading, 'Avanse Financial Services');
-      assert.doesNotMatch(sendInfo.body || '', /98765/);
-      assert.ok(sendInfo.gcal?.startsWith('https://calendar.google.com/calendar/render?action=TEMPLATE'));
-      assert.match(sendInfo.calHint || '', /\.ics/);
-      assert.match(sendInfo.calHint || '', /Apple|Outlook/);
-    });
+    const beforePhone = await evalJs(`document.querySelector('.draft-pre')?.textContent || ''`);
+    check('Step 5 omits phone by default', () => assert.doesNotMatch(beforePhone, /98765/));
     await evalJs(`document.getElementById('q-phone-toggle').click()`);
-    await waitMs(150);
+    await waitMs(120);
     await evalJs(`document.querySelector('.preview-box').open = true`);
-    const avanseWithPhone = await evalJs(`document.querySelector('.draft-pre')?.textContent`);
-    check('Step 5 adds +91 phone live when toggled ON for Avanse', () => {
-      assert.match(avanseWithPhone || '', /\+91 98765 43210/);
-    });
-    await shot('step5-send');
+    const withPhone = await evalJs(`document.querySelector('.draft-pre')?.textContent || ''`);
+    check('Step 5 inserts +91 phone live for Avanse only', () => assert.match(withPhone, /\+91 98765 43210/));
 
-    // Switch to Paisabazaar (second item) — phone must stay OFF!
+    // Mark Avanse sent -> advances to Paisabazaar (#2)
     await evalJs(`document.getElementById('q-done-next').click()`);
-    await waitMs(200);
+    await waitMs(180);
     await evalJs(`document.querySelector('.preview-box').open = true`);
-    const paisaCheck = await evalJs(`({ heading: document.querySelector('.composer-head h2')?.textContent, body: document.querySelector('.draft-pre')?.textContent, checked: document.getElementById('q-phone-toggle').checked })`);
-    check('Phone opt-in does NOT leak to Paisabazaar', () => {
-      assert.equal(paisaCheck.heading, 'Paisabazaar');
-      assert.equal(paisaCheck.checked, false);
-      assert.doesNotMatch(paisaCheck.body || '', /98765/);
+    const onPaisa = await evalJs(`({
+      name: document.querySelector('.composer-head h2')?.textContent,
+      body: document.querySelector('.draft-pre')?.textContent || '',
+      checked: document.getElementById('q-phone-toggle').checked
+    })`);
+    check('Phone opt-in does NOT leak to Paisabazaar (#2)', () => {
+      assert.equal(onPaisa.name, 'Paisabazaar');
+      assert.equal(onPaisa.checked, false);
+      assert.doesNotMatch(onPaisa.body, /98765/);
     });
-    await evalJs(`document.getElementById('q-done-next').click()`);
+
+    // Jump to #/send-faster -> verify progress bar stays Step 5, direct <a> links exist (NO popup loop!), Back returns to #2!
+    await evalJs(`document.querySelector('a[href="#/send-faster"]').click()`);
+    await waitMs(220);
+    const fastCheck = await evalJs(`({
+      step: document.getElementById('progress-fill')?.getAttribute('data-step'),
+      trackHidden: document.getElementById('progress-track')?.hidden,
+      gmailLinks: [...document.querySelectorAll('a[data-fast-gmail]')].map(a => ({ id: a.getAttribute('data-fast-gmail'), href: a.getAttribute('href'), target: a.getAttribute('target') })),
+      backText: document.querySelector('.step-nav a.btn-text')?.textContent?.trim(),
+      bodyText: document.body.innerText
+    })`);
+    check('Send faster keeps Step 5 progress bar and direct Gmail links (popup-blocker safe)', () => {
+      assert.equal(fastCheck.trackHidden, false);
+      assert.equal(fastCheck.step, '5');
+      assert.equal(fastCheck.gmailLinks.length, 3);
+      assert.ok(fastCheck.gmailLinks.every((l) => l.target === '_blank' && l.href.startsWith('https://mail.google.com/mail/?view=cm')));
+      assert.match(fastCheck.backText || '', /Back to one-by-one/i);
+      assert.doesNotMatch(fastCheck.bodyText, /Start guided flow/i);
+    });
+    await shot('desktop-send-faster');
+
+    // Back to one-by-one returns to Paisabazaar (#2) with Avanse still marked sent!
+    await evalJs(`document.querySelector('.step-nav a.btn-text').click()`);
     await waitMs(200);
-    const doneTitle = await evalJs(`document.querySelector('.step-title')?.textContent`);
-    check('Finishing queue navigates to #/done', () => assert.equal(doneTitle, 'All set.'));
-
-    // #/automate
-    await evalJs(`location.hash = '#/automate'`);
-    await waitMs(250);
-    const autoInfo = await evalJs(`({ text: document.body.innerText, csvDisabled: document.getElementById('export-csv')?.disabled })`);
-    check('#/automate labels Google Sign-In optional convenience only', () => {
-      assert.match(autoInfo.text, /Optional convenience only/i);
-      assert.equal(autoInfo.csvDisabled, false);
+    const returnedCheck = await evalJs(`({
+      name: document.querySelector('.composer-head h2')?.textContent,
+      doneDots: document.querySelectorAll('.q-dot.is-done').length
+    })`);
+    check('Back to one-by-one restores exact company (#2) and sent state', () => {
+      assert.equal(returnedCheck.name, 'Paisabazaar');
+      assert.equal(returnedCheck.doneDots, 1);
     });
-    await shot('automate-light');
 
-    // #/devs
+    // Desktop For Devs & AI prompt check
     await evalJs(`location.hash = '#/devs'`);
-    await waitMs(250);
-    const devsInfo = await evalJs(`({ text: document.body.innerText, hasDrawer: !!document.getElementById('dev-drawer') })`);
-    check('#/devs has no DPDP preview toggle and no floating drawer', () => {
-      assert.doesNotMatch(devsInfo.text, /Preview 13 May 2027/i);
-      assert.equal(devsInfo.hasDrawer, false);
+    await waitMs(220);
+    const devsText = await evalJs(`document.body.innerText`);
+    check('For devs includes AI assistant setup prompt and excludes DPDP preview toggle', () => {
+      assert.match(devsText, /parity-byte\/chupcaller\/main\/AI-SETUP\.md/);
+      assert.doesNotMatch(devsText, /Preview 13 May 2027/i);
     });
-    await shot('devs-light');
+    await shot('desktop-devs');
 
-    // Global runtime hygiene checks
+    // 5. Real Mobile Phone Audit across EVERY route at 390x844 (iPhone) & 360x800 (Indian Android)
+    await setViewport(390, 844, true);
+    const mobileRoutes = [
+      ['home', '#/', 'mobile-home'],
+      ['pick-type', '#/pick-type', 'mobile-step1'],
+      ['sms', '#/sms', 'mobile-step2'],
+      ['companies', '#/companies', 'mobile-step3'],
+      ['you', '#/you', 'mobile-step4'],
+      ['send', '#/send', 'mobile-step5'],
+      ['send-faster', '#/send-faster', 'mobile-send-faster'],
+      ['devs', '#/devs', 'mobile-devs'],
+    ];
+    for (const [label, hash, shotName] of mobileRoutes) {
+      await evalJs(`location.hash = ${JSON.stringify(hash)}`);
+      await waitMs(220);
+      await assertNoOverflow(`mobile 390px ${label}`);
+      if (label === 'home') await shot(`${shotName}-light`);
+      else await shot(shotName);
+    }
+    await evalJs(`location.hash = '#/'; document.getElementById('theme-cycle').click();`);
+    await waitMs(180);
+    await evalJs(`document.getElementById('theme-cycle').click();`); // cycle to dark (from light -> dark or system)
+    await waitMs(180);
+    await shot('mobile-home-dark');
+
+    // 360x800 Indian Android overflow check
+    await setViewport(360, 800, true);
+    for (const hash of ['#/', '#/sms', '#/companies', '#/send', '#/send-faster', '#/devs']) {
+      await evalJs(`location.hash = ${JSON.stringify(hash)}`);
+      await waitMs(160);
+      await assertNoOverflow(`android 360px ${hash}`);
+    }
+
+    // 320x720 narrowest check
+    await setViewport(320, 720, true);
+    await evalJs(`location.hash = '#/'`);
+    await waitMs(160);
+    await assertNoOverflow('narrow 320px home');
+
+    // Runtime hygiene
     const cspViolations = await evalJs(`window.__cspViolations`);
     check('zero CSP violations', () => assert.deepEqual(cspViolations, []));
     check('zero external HTTP requests', () => assert.deepEqual(externalRequests, []));

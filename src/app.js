@@ -16,10 +16,15 @@ const THEME_KEY = 'chupcaller_theme';
 
 const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const BIG_CHECK_SVG = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-const ICON_PHONE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>';
-const ICON_BOLT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>';
-const ICON_CODE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>';
 const ICON_CAL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+
+const THEME_ICONS = {
+  light: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  dark: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
+  system: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg>',
+};
+const THEME_ORDER = ['system', 'light', 'dark'];
+let currentTheme = 'system';
 
 const STEP_MAP = {
   'pick-type': 1,
@@ -27,20 +32,22 @@ const STEP_MAP = {
   companies: 3,
   you: 4,
   send: 5,
+  'send-faster': 5,
+  automate: 5,
 };
 
 const CAT_UI = {
   loans_credit: {
     title: 'Loans & credit cards',
-    desc: 'Loan sites, banks, NBFCs, credit bureaus.',
+    desc: 'Loan sites, banks, credit bureaus.',
   },
   study_abroad_edu: {
     title: 'Study abroad & coaching',
-    desc: 'Education loans and college portals.',
+    desc: 'Education loans, college portals.',
   },
   b2b_leads: {
     title: 'Cold sales teams',
-    desc: 'List sites behind customer service calls.',
+    desc: 'Lead lists behind sales calls.',
   },
   directories: {
     title: 'Caller-ID & directories',
@@ -61,6 +68,7 @@ const state = {
   phoneOptIn: new Set(),
   sentIds: new Set(),
   queueIndex: 0,
+  showAllFast: false,
   errors: {},
 };
 
@@ -68,6 +76,7 @@ const stage = document.getElementById('stage');
 const progressTrack = document.getElementById('progress-track');
 const progressFill = document.getElementById('progress-fill');
 const toastEl = document.getElementById('toast');
+const announcerEl = document.getElementById('aria-announcer');
 const footline = document.getElementById('footline');
 
 let toastTimer = null;
@@ -80,6 +89,11 @@ function toast(msg) {
 function hideToast() {
   clearTimeout(toastTimer);
   toastEl.hidden = true;
+}
+function announce(msg) {
+  if (!announcerEl) return;
+  announcerEl.textContent = '';
+  setTimeout(() => { announcerEl.textContent = msg; }, 50);
 }
 
 function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
@@ -112,14 +126,6 @@ function persist() {
     pickedIds: [...state.pickedIds],
   }));
 }
-
-const THEME_ICONS = {
-  light: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-  dark: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
-  system: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg>',
-};
-const THEME_ORDER = ['system', 'light', 'dark'];
-let currentTheme = 'system';
 
 function applyTheme(theme) {
   currentTheme = THEME_ORDER.includes(theme) ? theme : 'system';
@@ -171,11 +177,13 @@ function downloadFile(filename, content, mime) {
 
 function routeFromHash() {
   const raw = location.hash.replace(/^#\/?/, '').trim();
-  const valid = new Set(['', 'pick-type', 'sms', 'companies', 'you', 'send', 'done', 'automate', 'devs']);
+  if (raw === 'automate') return 'send-faster';
+  const valid = new Set(['', 'pick-type', 'sms', 'companies', 'you', 'send', 'send-faster', 'done', 'devs']);
   return valid.has(raw) ? (raw || 'home') : 'home';
 }
 
 function navigate(route) {
+  hideToast();
   const target = route === 'home' ? '#/' : `#/${route}`;
   if (location.hash === target) {
     state.route = route;
@@ -213,8 +221,11 @@ function updateChrome() {
 
   document.querySelectorAll('.nav-link').forEach((a) => {
     const k = a.getAttribute('data-nav');
-    const active = (k === 'flow' && Boolean(stepNum)) || k === state.route;
+    const isSendFaster = state.route === 'send-faster';
+    const active = (k === 'flow' && Boolean(stepNum) && !isSendFaster) || k === state.route;
     a.classList.toggle('is-active', active);
+    if (active) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
   });
 }
 
@@ -227,12 +238,12 @@ function renderFooter() {
   if (cfg.linkedinUrl) {
     links.push(`<a href="${escapeHtml(cfg.linkedinUrl)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>`);
   }
-  links.push('<a href="#/devs">Source &amp; credits</a>');
+  links.push('<a href="#/devs">Devs &amp; AI</a>');
   links.push('<a href="https://www.sancharsaathi.gov.in/sfc/" target="_blank" rel="noopener noreferrer">Chakshu</a>');
   links.push('<a href="https://cms.rbi.org.in" target="_blank" rel="noopener noreferrer">RBI CMS</a>');
 
   footline.innerHTML = `
-    <span>Free, MIT licensed. Runs only on your device.</span>
+    <span>Free, open source. Runs only on your device.</span>
     <span class="foot-links">${links.join('')}</span>
   `;
 }
@@ -250,7 +261,7 @@ function renderHome() {
             <span class="soft">Quiet the loan spam.</span>
           </h1>
           <p class="hero-copy">
-            Built after one too many loan calls while waiting on HR. Use TRAI 1909 SMS and verified privacy emails in two minutes.
+            Stop loan, study-abroad, and cold sales calls in India using TRAI 1909 SMS and ready-to-send privacy emails.
           </p>
           <div class="hero-cta-row">
             <a class="btn btn-primary btn-lg" href="#/pick-type">Start free</a>
@@ -259,72 +270,62 @@ function renderHome() {
           <div class="hero-facts">
             <span>Free for India</span>
             <span>No login</span>
-            <span>Zero server</span>
-            <span>Job calls safe</span>
+            <span>Stays on your device</span>
           </div>
         </div>
 
-        <div class="phone-frame ${q ? 'is-quiet' : ''}" aria-label="Interactive example">
-          <div class="phone-notch" aria-hidden="true"></div>
-          <div class="phone-bar">
-            <span>10:42 AM</span>
-            <span>${q ? 'Spam quiet' : '4 calls'}</span>
+        <div class="hero-art-wrap">
+          <div class="hero-art-frame">
+            <img class="hero-illustration" src="assets/hero-filter.webp" width="320" height="320" alt="Phone letting interview call ring while blocking spam calls">
           </div>
-          <div class="call-stack">
-            <div class="call-item is-job">
-              <div class="call-main">
-                <span class="call-name">Priya (HR)</span>
-                <span class="call-sub">Interview slot</span>
-              </div>
-              <span class="call-tag">Ringing</span>
-            </div>
-            <div class="call-item is-spam">
-              <div class="call-main">
-                <span class="call-name">Personal Loan Offer</span>
-                <span class="call-sub">140-892-XXXX</span>
-              </div>
-              <span class="call-tag">${q ? 'Quiet' : 'Spam'}</span>
-            </div>
-            <div class="call-item is-spam">
-              <div class="call-main">
-                <span class="call-name">Study Abroad Loan</span>
-                <span class="call-sub">education promo</span>
-              </div>
-              <span class="call-tag">${q ? 'Quiet' : 'Spam'}</span>
-            </div>
-            <div class="call-item is-spam">
-              <div class="call-main">
-                <span class="call-name">Customer service team</span>
-                <span class="call-sub">cold sales call</span>
-              </div>
-              <span class="call-tag">${q ? 'Quiet' : 'Spam'}</span>
-            </div>
-          </div>
-          <button type="button" class="phone-toggle" id="hero-toggle" aria-pressed="${q}">
-            <span>${q ? 'Loan spam quieted' : 'Tap to quiet spam'}</span>
-            <span class="knob" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div class="demo-strip ${q ? 'is-quiet' : ''}">
+        <div class="demo-head">
+          <h2>What changes in 2 minutes</h2>
+          <button type="button" class="demo-toggle" id="hero-toggle" aria-pressed="${q}">
+            <span>${q ? 'Loan spam quieted' : 'Showing all spam'}</span>
           </button>
+        </div>
+        <div class="demo-grid">
+          <div class="call-pill is-job">
+            <strong>Priya (HR)</strong>
+            <span>Interview call &middot; rings normally</span>
+          </div>
+          <div class="call-pill is-spam">
+            <strong>Personal Loan</strong>
+            <span>140-892-XXXX</span>
+            <em>${q ? 'Quieted' : 'Spam'}</em>
+          </div>
+          <div class="call-pill is-spam">
+            <strong>Study Abroad Loan</strong>
+            <span>Education promo</span>
+            <em>${q ? 'Quieted' : 'Spam'}</em>
+          </div>
+          <div class="call-pill is-spam">
+            <strong>Customer service team</strong>
+            <span>Cold sales call</span>
+            <em>${q ? 'Quieted' : 'Spam'}</em>
+          </div>
         </div>
       </div>
 
       <div class="path-grid">
         <a class="path-card" href="#/pick-type">
-          <span class="path-icon is-safe">${ICON_PHONE}</span>
-          <strong>For everyday users</strong>
-          <span>Pick what calls you, block promo SMS, and send privacy emails one by one.</span>
-          <span class="path-go">Start guided flow &rarr;</span>
+          <strong>Guided setup</strong>
+          <span>Pick spam types, block 1909 promos, and send emails one by one.</span>
+          <span class="path-go">Start (2 mins) &rarr;</span>
         </a>
-        <a class="path-card" href="#/automate">
-          <span class="path-icon">${ICON_BOLT}</span>
-          <strong>Save clicks &amp; automate</strong>
-          <span>Batch open Gmail drafts, export CSV, Google Calendar links, or local scripts.</span>
-          <span class="path-go">See automation options &rarr;</span>
+        <a class="path-card" href="#/send-faster">
+          <strong>Send faster</strong>
+          <span>Open Gmail drafts directly in one tap per company or download a spreadsheet.</span>
+          <span class="path-go">Open send list &rarr;</span>
         </a>
         <a class="path-card" href="#/devs">
-          <span class="path-icon">${ICON_CODE}</span>
-          <strong>For devs &amp; Termux</strong>
-          <span>Verify the zero-network CSP, inspect 33 source links, or run the Python CLI.</span>
-          <span class="path-go">Inspect &amp; run CLI &rarr;</span>
+          <strong>For devs &amp; AI</strong>
+          <span>Let an AI assistant run it, use Termux, or check every verified source link.</span>
+          <span class="path-go">View guide &rarr;</span>
         </a>
       </div>
     </section>
@@ -352,18 +353,20 @@ function renderPickType() {
 
   stage.innerHTML = `
     <section class="step-wrap view-enter">
-      <p class="step-count">Step 1 of 5</p>
+      <div class="step-top-row">
+        <p class="step-count">Step 1 of 5</p>
+      </div>
       <h1 class="step-title">What's calling you?</h1>
-      <p class="step-sub">Select what annoys you most.</p>
+      <p class="step-sub">Tap every type you want to quiet.</p>
 
       <div class="choice-grid">${cards}</div>
 
       <div class="safe-bar">
         <div>
           <strong>Keep job calls safe</strong>
-          <span>${state.protectJobs ? 'Naukri and Lusha stay hidden.' : 'Job sites unlocked in Step 3.'}</span>
+          <span>${state.protectJobs ? 'Naukri and Lusha stay hidden.' : 'Job sites shown in Step 3.'}</span>
         </div>
-        <label class="switch-row switch-safe" aria-label="Keep job calls safe">
+        <label class="switch-row" aria-label="Keep job calls safe">
           <input type="checkbox" id="toggle-protect" ${state.protectJobs ? 'checked' : ''}>
           <span class="switch-ui" aria-hidden="true"></span>
         </label>
@@ -412,11 +415,13 @@ function renderSms() {
 
   stage.innerHTML = `
     <section class="step-wrap view-enter">
-      <p class="step-count">Step 2 of 5</p>
+      <div class="step-top-row">
+        <p class="step-count">Step 2 of 5</p>
+      </div>
       <h1 class="step-title">Fastest fix: SMS 1909.</h1>
-      <p class="step-sub">Takes 20 seconds and stops registered <code>140xx</code> promo calls.</p>
+      <p class="step-sub">Stops registered <code>140xx</code> promo calls in 20 seconds.</p>
 
-      <div class="reassure">Bank OTPs and regular recruiter numbers still ring through.</div>
+      <div class="reassure">Bank OTPs and regular recruiter numbers still ring.</div>
 
       <div class="sms-list">
         ${items.map((item) => `
@@ -434,9 +439,9 @@ function renderSms() {
       </div>
 
       <details class="more-info">
-        <summary>Random 10-digit callers still getting through?</summary>
+        <summary>Random 10-digit callers still calling?</summary>
         <p>
-          Report them within 30 days on <a href="https://www.sancharsaathi.gov.in/sfc/Home/ucc-complaint.jsp" target="_blank" rel="noopener noreferrer">Sanchar Saathi Chakshu (UCC spam)</a>.
+          Report them within 30 days on <a href="https://www.sancharsaathi.gov.in/sfc/Home/ucc-complaint.jsp" target="_blank" rel="noopener noreferrer">Sanchar Saathi Chakshu</a>.
           Undo 1909 anytime with <code>UNBLOCK 91</code> or <code>UNBLOCK 93</code>.
         </p>
       </details>
@@ -502,9 +507,11 @@ function renderCompanies() {
 
   stage.innerHTML = `
     <section class="step-wrap view-enter">
-      <p class="step-count">Step 3 of 5</p>
+      <div class="step-top-row">
+        <p class="step-count">Step 3 of 5</p>
+      </div>
       <h1 class="step-title">Pick who calls you.</h1>
-      <p class="step-sub">Best to pick only companies you actually used.</p>
+      <p class="step-sub">Only pick companies you used.</p>
 
       <input type="search" class="search-input" id="company-search" placeholder="Search (e.g. Avanse, Paisabazaar)..." value="${escapeHtml(state.search)}" aria-label="Search companies">
 
@@ -583,29 +590,32 @@ function renderYou() {
 
   stage.innerHTML = `
     <section class="step-wrap view-enter">
-      <p class="step-count">Step 4 of 5</p>
+      <div class="step-top-row">
+        <p class="step-count">Step 4 of 5</p>
+      </div>
       <h1 class="step-title">Your details.</h1>
-      <p class="step-sub">Stays in this browser. Fills your ${count} ${count === 1 ? 'draft' : 'drafts'}.</p>
+      <p class="step-sub">Fills ${count} ${count === 1 ? 'draft' : 'drafts'}. Never leaves this browser.</p>
 
       <div class="card">
         <form id="profile-form" novalidate>
           <div class="field">
             <label for="f-name">Name</label>
-            <input id="f-name" type="text" autocomplete="name" placeholder="Asha Rao" value="${escapeHtml(state.profile.name)}">
-            ${state.errors.name ? `<span class="field-err">${escapeHtml(state.errors.name)}</span>` : ''}
+            <input id="f-name" type="text" autocomplete="name" placeholder="Asha Rao" value="${escapeHtml(state.profile.name)}" aria-invalid="${state.errors.name ? 'true' : 'false'}" ${state.errors.name ? 'class="is-invalid" aria-describedby="err-name"' : ''}>
+            ${state.errors.name ? `<span id="err-name" class="field-err">${escapeHtml(state.errors.name)}</span>` : ''}
           </div>
           <div class="field">
             <label for="f-email">Email</label>
-            <input id="f-email" type="email" autocomplete="email" placeholder="you@example.com" value="${escapeHtml(state.profile.email)}">
-            ${state.errors.email ? `<span class="field-err">${escapeHtml(state.errors.email)}</span>` : ''}
+            <span id="hint-email" class="field-hint">Format: you@example.com</span>
+            <input id="f-email" type="email" autocomplete="email" placeholder="you@example.com" value="${escapeHtml(state.profile.email)}" aria-invalid="${state.errors.email ? 'true' : 'false'}" aria-describedby="hint-email${state.errors.email ? ' err-email' : ''}" ${state.errors.email ? 'class="is-invalid"' : ''}>
+            ${state.errors.email ? `<span id="err-email" class="field-err">${escapeHtml(state.errors.email)}</span>` : ''}
           </div>
           <div class="field">
             <label for="f-phone">Mobile <span class="opt">(optional)</span></label>
+            <span id="hint-phone" class="field-hint">Off by default. Choose per company next.</span>
             <div class="phone-prefix-wrap">
               <span class="phone-prefix">+91</span>
-              <input id="f-phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" value="${escapeHtml(state.profile.phone)}">
+              <input id="f-phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="98765 43210" value="${escapeHtml(state.profile.phone)}" aria-describedby="hint-phone">
             </div>
-            <span class="field-hint">Never added automatically. Toggle per company next.</span>
           </div>
           <label class="switch-row">
             <input type="checkbox" id="f-remember" ${state.remember ? 'checked' : ''}>
@@ -626,7 +636,10 @@ function renderYou() {
     state.profile.name = e.target.value;
     if (state.errors.name && e.target.value.trim()) {
       delete state.errors.name;
-      const err = e.target.closest('.field')?.querySelector('.field-err');
+      e.target.classList.remove('is-invalid');
+      e.target.setAttribute('aria-invalid', 'false');
+      e.target.removeAttribute('aria-describedby');
+      const err = document.getElementById('err-name');
       if (err) err.remove();
     }
     persist();
@@ -635,7 +648,10 @@ function renderYou() {
     state.profile.email = e.target.value;
     if (state.errors.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.target.value.trim())) {
       delete state.errors.email;
-      const err = e.target.closest('.field')?.querySelector('.field-err');
+      e.target.classList.remove('is-invalid');
+      e.target.setAttribute('aria-invalid', 'false');
+      e.target.setAttribute('aria-describedby', 'hint-email');
+      const err = document.getElementById('err-email');
       if (err) err.remove();
     }
     persist();
@@ -646,12 +662,13 @@ function renderYou() {
   const proceed = () => {
     const errs = {};
     if (!state.profile.name.trim()) errs.name = 'Enter your name.';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(state.profile.email.trim())) errs.email = 'Enter a valid email.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(state.profile.email.trim())) errs.email = 'Enter an email like you@example.com.';
     state.errors = errs;
     if (Object.keys(errs).length > 0) {
       renderYou();
       const first = stage.querySelector(errs.name ? '#f-name' : '#f-email');
       if (first) first.focus();
+      announce(errs.name || errs.email);
       return;
     }
     state.queueIndex = 0;
@@ -680,7 +697,10 @@ function renderSend() {
 
   stage.innerHTML = `
     <section class="step-wrap view-enter">
-      <p class="step-count">Step 5 of 5 &middot; ${idx + 1} of ${queue.length}${doneCount ? ` &middot; ${doneCount} sent` : ''}</p>
+      <div class="step-top-row">
+        <p class="step-count">Step 5 of 5 &middot; ${idx + 1} of ${queue.length}${doneCount ? ` &middot; ${doneCount} sent` : ''}</p>
+        <a class="mini-link" href="#/send-faster">Send faster &rarr;</a>
+      </div>
 
       <div class="queue-dots" aria-label="Jump to company">
         ${queue.map((item, i) => `
@@ -694,15 +714,17 @@ function renderSend() {
         <div class="composer-head">
           <h2>${escapeHtml(entity.name)}</h2>
           <div class="badges">
-            ${entity.rbi_regulated ? '<span class="tag tag-rbi">RBI CMS (30d)</span>' : ''}
+            ${entity.rbi_regulated ? '<span class="tag tag-safe">RBI CMS (30d)</span>' : ''}
             ${isFormOnly ? '<span class="tag tag-warn">Web form</span>' : ''}
             ${isDone ? '<span class="tag tag-safe">Sent</span>' : ''}
           </div>
         </div>
 
         <p class="to-line">
-          ${isFormOnly ? 'Uses their official page' : `To: <code>${escapeHtml(entity.email)}</code>`} &middot;
-          <a href="${escapeHtml(entity.privacy_url)}" target="_blank" rel="noopener noreferrer">Source</a>
+          ${isFormOnly ? 'Uses their official page' : `To: <code>${escapeHtml(entity.email)}</code>`}
+          <span class="row-gap">
+            <a href="${escapeHtml(entity.privacy_url)}" target="_blank" rel="noopener noreferrer">Official source</a>
+          </span>
         </p>
 
         ${entity.account_steps ? `<div class="inline-note">${escapeHtml(entity.account_steps)}</div>` : ''}
@@ -725,7 +747,7 @@ function renderSend() {
         ` : ''}
 
         <details class="preview-box">
-          <summary>Read the email before sending</summary>
+          <summary>Read email before sending</summary>
           <pre class="draft-pre">Subject: ${escapeHtml(draft.subject)}
 
 ${escapeHtml(draft.body)}</pre>
@@ -734,12 +756,12 @@ ${escapeHtml(draft.body)}</pre>
         <div class="composer-primary">
           ${isFormOnly ? `
             <a class="btn btn-primary btn-lg" href="${escapeHtml(entity.action_url || entity.privacy_url)}" target="_blank" rel="noopener noreferrer">Open official page</a>
-            <button type="button" class="btn btn-secondary btn-lg" id="q-copy-body">Copy text</button>
+            <button type="button" class="btn btn-outline btn-lg" id="q-copy-body">Copy text</button>
           ` : `
             <a class="btn btn-primary btn-lg" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener noreferrer">
               <img class="btn-icon" src="assets/icons/gmail.svg" alt="">Open in Gmail
             </a>
-            <a class="btn btn-secondary btn-lg" href="${escapeHtml(links.mailto)}">${links.mailtoTooLong ? 'Mail app (paste)' : 'Mail app'}</a>
+            <a class="btn btn-outline btn-lg" href="${escapeHtml(links.mailto)}">${links.mailtoTooLong ? 'Mail app (paste)' : 'Mail app'}</a>
           `}
         </div>
 
@@ -749,15 +771,12 @@ ${escapeHtml(draft.body)}</pre>
           <a class="btn btn-outline btn-sm" href="${escapeHtml(gcalUrl)}" target="_blank" rel="noopener noreferrer">${ICON_CAL}Google Calendar (30d)</a>
           <button type="button" class="btn btn-outline btn-sm" id="q-ics">Download .ics</button>
         </div>
-        <p class="cal-hint">For Apple or Outlook Calendar, download the <code>.ics</code> file and open it once to add a 30-day alert.</p>
+        <p class="cal-hint">For Apple or Outlook Calendar, open the downloaded <code>.ics</code> file once.</p>
       </article>
 
       <div class="step-nav">
         <button type="button" class="btn btn-text" id="q-prev">${idx === 0 ? '&larr; Details' : '&larr; Previous'}</button>
-        <div class="row-gap">
-          <a class="btn btn-outline btn-sm" href="#/automate">Batch options</a>
-          <button type="button" class="btn btn-primary" id="q-done-next">${hasNext ? 'Sent, next &rarr;' : 'Finish &rarr;'}</button>
-        </div>
+        <button type="button" class="btn btn-primary" id="q-done-next">${hasNext ? 'Sent, next &rarr;' : 'Finish &rarr;'}</button>
       </div>
     </section>
   `;
@@ -790,7 +809,7 @@ ${escapeHtml(draft.body)}</pre>
       if (!isFormOnly) {
         const l = buildMailLinks(entity.email, updated.subject, updated.body);
         const gmailBtn = stage.querySelector('.composer-primary a.btn-primary');
-        const mailtoBtn = stage.querySelector('.composer-primary a.btn-secondary');
+        const mailtoBtn = stage.querySelector('.composer-primary a.btn-secondary, .composer-primary a.btn-outline');
         if (gmailBtn) gmailBtn.href = l.gmail;
         if (mailtoBtn) mailtoBtn.href = l.mailto;
       }
@@ -832,6 +851,121 @@ ${escapeHtml(draft.body)}</pre>
   });
 }
 
+function renderSendFaster() {
+  const queue = queueEntities();
+  const hasProfile = Boolean(state.profile.name.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(state.profile.email.trim()));
+  const emailQueue = queue.filter((e) => e.channel === 'email' && e.email);
+  const doneCount = emailQueue.filter((e) => state.sentIds.has(e.id)).length;
+  const remaining = emailQueue.length - doneCount;
+  const today = todayIST();
+  const shown = state.showAllFast ? emailQueue : emailQueue.slice(0, 6);
+
+  const listHtml = queue.length === 0
+    ? `<div class="empty-box">
+        <p><strong>No companies picked yet.</strong></p>
+        <a class="btn btn-primary btn-sm" href="#/companies">Pick companies &rarr;</a>
+      </div>`
+    : !hasProfile
+      ? `<div class="empty-box">
+          <p><strong>Add your name and email first.</strong></p>
+          <a class="btn btn-primary btn-sm" href="#/you">Add details &rarr;</a>
+        </div>`
+      : `<div class="fast-list">
+          ${shown.map((entity) => {
+            const done = state.sentIds.has(entity.id);
+            const draft = renderLetter(entity, state.profile, {
+              todayIST: today,
+              includePhone: state.phoneOptIn.has(entity.id),
+            });
+            const links = buildMailLinks(entity.email, draft.subject, draft.body);
+            return `
+              <div class="fast-row ${done ? 'is-done' : ''}">
+                <div class="fast-row-main">
+                  <strong>${escapeHtml(entity.name)}</strong>
+                  <span>${escapeHtml(entity.email)}${done ? ' &middot; Opened' : ''}</span>
+                </div>
+                <a class="btn ${done ? 'btn-outline' : 'btn-primary'} btn-sm" data-fast-gmail="${escapeHtml(entity.id)}" href="${escapeHtml(links.gmail)}" target="_blank" rel="noopener noreferrer">
+                  <img class="btn-icon" src="assets/icons/gmail.svg" alt="">${done ? 'Open again' : 'Open Gmail'}
+                </a>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${emailQueue.length > 6 ? `<button type="button" class="mini-link" id="toggle-fast-all">${state.showAllFast ? 'Show fewer' : `Show all ${emailQueue.length} companies`}</button>` : ''}`;
+
+  stage.innerHTML = `
+    <section class="step-wrap view-enter">
+      <div class="step-top-row">
+        <p class="step-count">Step 5 of 5 &middot; Send faster${emailQueue.length ? ` &middot; ${doneCount}/${emailQueue.length} opened` : ''}</p>
+        ${queue.length > 0 ? '<a class="mini-link" href="#/send">&larr; One by one</a>' : ''}
+      </div>
+      <h1 class="step-title">Send faster.</h1>
+      <p class="step-sub">One tap per company opens Gmail without getting blocked by your browser.</p>
+
+      <div class="card">
+        ${emailQueue.length ? `<p class="muted small"><strong>${remaining} left</strong>. Tap each button to open a ready Gmail draft and press Send.</p>` : ''}
+        ${listHtml}
+      </div>
+
+      <div class="two-col" id="fast-extras">
+        <div class="info-card">
+          <h3>Download spreadsheet</h3>
+          <p>All selected drafts in one Excel / Google Sheets file.</p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="export-csv" ${queue.length === 0 ? 'disabled' : ''}>Download spreadsheet</button>
+          </div>
+        </div>
+        <div class="info-card">
+          <h3>30-day reminders</h3>
+          <p>Add a Google Calendar alert or download an <code>.ics</code> file on each company card.</p>
+          <div class="card-actions">
+            <a class="btn btn-outline btn-sm" href="${queue.length > 0 ? '#/send' : '#/companies'}">${queue.length > 0 ? 'Back to one-by-one' : 'Pick companies'}</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="coming-soon-strip">
+        <strong>Auto-send with Google</strong>
+        <span>Coming soon (optional). You'll never have to sign in.</span>
+      </div>
+
+      <div class="step-nav">
+        <a class="btn btn-text" href="${queue.length > 0 ? '#/send' : '#/companies'}">${queue.length > 0 ? '&larr; Back to one-by-one' : '&larr; Pick companies'}</a>
+        ${queue.length > 0 ? '<a class="btn btn-primary" href="#/done">Done &rarr;</a>' : '<a class="btn btn-primary" href="#/companies">Pick companies &rarr;</a>'}
+      </div>
+    </section>
+  `;
+
+  stage.querySelectorAll('[data-fast-gmail]').forEach((a) => {
+    a.addEventListener('click', () => {
+      const id = a.getAttribute('data-fast-gmail');
+      state.sentIds.add(id);
+      persist();
+      setTimeout(() => { if (state.route === 'send-faster') renderSendFaster(); }, 80);
+    });
+  });
+
+  const toggleAll = document.getElementById('toggle-fast-all');
+  if (toggleAll) {
+    toggleAll.addEventListener('click', () => {
+      state.showAllFast = !state.showAllFast;
+      renderSendFaster();
+    });
+  }
+
+  const csvBtn = document.getElementById('export-csv');
+  if (csvBtn && queue.length > 0) {
+    csvBtn.addEventListener('click', () => {
+      const csv = buildCsvExport(queue, state.profile, {
+        todayIST: today,
+        phoneOptIn: state.phoneOptIn,
+      });
+      downloadFile('chupcaller-drafts.csv', csv, 'text/csv;charset=utf-8');
+      toast('Downloaded spreadsheet');
+    });
+  }
+}
+
 function renderDone() {
   const queue = queueEntities();
   const sentCount = queue.filter((e) => state.sentIds.has(e.id)).length;
@@ -848,14 +982,14 @@ function renderDone() {
       <div class="two-col">
         <div class="info-card">
           <h3>Still getting 10-digit spam?</h3>
-          <p>Report within 30 days on DoT's Sanchar Saathi Chakshu.</p>
+          <p>Report within 30 days on Sanchar Saathi Chakshu.</p>
           <div class="card-actions">
             <a class="btn btn-outline btn-sm" href="https://www.sancharsaathi.gov.in/sfc/Home/ucc-complaint.jsp" target="_blank" rel="noopener noreferrer">Open Chakshu &rarr;</a>
           </div>
         </div>
         <div class="info-card">
-          <h3>Bank or NBFC silent for 30 days?</h3>
-          <p>Escalate free at RBI's Complaint Management System (14440).</p>
+          <h3>No reply after 30 days?</h3>
+          <p>For banks or loan apps, file free at RBI CMS (14440).</p>
           <div class="card-actions">
             <a class="btn btn-outline btn-sm" href="https://cms.rbi.org.in" target="_blank" rel="noopener noreferrer">Open RBI CMS &rarr;</a>
           </div>
@@ -864,7 +998,7 @@ function renderDone() {
 
       <div class="card">
         <strong>Know someone stuck with loan calls?</strong>
-        <p class="muted small share-lead">Send them this page. Free, no login, takes two minutes.</p>
+        <p class="muted small share-lead">Send them this page. Free, no login, two minutes.</p>
         <div class="row-gap">
           <button type="button" class="btn btn-primary" id="share-btn">Share link</button>
           <a class="btn btn-outline" href="${queue.length > 0 ? '#/send' : '#/companies'}">${queue.length > 0 ? 'Back to queue' : 'Pick companies'}</a>
@@ -878,7 +1012,7 @@ function renderDone() {
     const isHttp = location.protocol.startsWith('http');
     const shareData = {
       title: 'ChupCaller',
-      text: 'Keep interview calls ringing, quiet Indian loan spam. Free, runs in your browser.',
+      text: 'Keep interview calls ringing, quiet Indian loan spam. Free, runs on your device.',
       ...(isHttp ? { url: location.href.split('#')[0] } : {}),
     };
     if (navigator.share) {
@@ -893,128 +1027,30 @@ function renderDone() {
   });
 }
 
-function renderAutomate() {
-  const queue = queueEntities();
-  const emailQueue = queue.filter((e) => e.channel === 'email' && e.email && !state.sentIds.has(e.id));
-
-  stage.innerHTML = `
-    <section class="wide-wrap view-enter">
-      <h1 class="step-title">Automations &amp; batch send.</h1>
-      <p class="step-sub">Save clicks without handing your Gmail password to a random server.</p>
-
-      <div class="notice-box">
-        <strong>Optional convenience only.</strong> You never need to sign in to Google to use ChupCaller. Everything works free with zero accounts.
-      </div>
-
-      <div class="two-col">
-        <div class="info-card">
-          <span class="tag tag-safe">Works right now</span>
-          <h2>Open next 3 Gmail tabs</h2>
-          <p>
-            Opens up to 3 pre-filled Gmail compose tabs from your unsent queue so you just review and press Send.
-            ${queue.length === 0 ? 'Pick companies first.' : `${emailQueue.length} email drafts waiting.`}
-          </p>
-          <div class="card-actions">
-            ${emailQueue.length > 0
-              ? '<button type="button" class="btn btn-primary btn-sm" id="open-next-3">Open next 3 tabs</button>'
-              : '<a class="btn btn-primary btn-sm" href="#/companies">Pick companies</a>'}
-          </div>
-        </div>
-
-        <div class="info-card">
-          <span class="tag tag-safe">Works right now</span>
-          <h2>Download all drafts (CSV)</h2>
-          <p>Exports every selected company with its email, subject, body, and source URL for spreadsheets or mail merge.</p>
-          <div class="card-actions">
-            <button type="button" class="btn btn-outline btn-sm" id="export-csv" ${queue.length === 0 ? 'disabled' : ''}>Download CSV</button>
-          </div>
-        </div>
-
-        <div class="info-card">
-          <span class="tag tag-rbi">No server</span>
-          <h2>1-click Google Calendar</h2>
-          <p>Each company card has a direct Google Calendar link for a 30-day follow-up alert. No OAuth needed.</p>
-          <div class="card-actions">
-            <a class="btn btn-outline btn-sm" href="#/send">Go to send queue</a>
-          </div>
-        </div>
-
-        <div class="info-card">
-          <span class="tag">Optional &middot; Convenience only</span>
-          <h2>Google Sign-In (auto-send / reply reading)</h2>
-          <p>
-            Sending or reading Gmail replies via a public website button needs Google's restricted-scope security audit.
-            Until then, run your own free Google Desktop OAuth or Gmail app password locally on your computer with
-            <a href="https://github.com/gary23w/f-ck_data_brokers#gmail-with-google-sign-in" target="_blank" rel="noopener noreferrer">f-ck_data_brokers</a>.
-          </p>
-        </div>
-      </div>
-
-      <div class="card">
-        <strong>Termux / Laptop CLI</strong>
-        <div class="code-box">
-          <pre id="auto-cli">python3 chupcaller.py list
-python3 chupcaller.py draft --id paisabazaar --name "Your Name" --email "you@example.com"</pre>
-          <button type="button" class="mini-copy" id="copy-auto-cli">Copy</button>
-        </div>
-      </div>
-
-      <div class="step-nav">
-        <a class="btn btn-text" href="#/">&larr; Home</a>
-        <a class="btn btn-primary" href="#/pick-type">Start guided flow &rarr;</a>
-      </div>
-    </section>
-  `;
-
-  const open3 = document.getElementById('open-next-3');
-  if (open3) {
-    open3.addEventListener('click', () => {
-      if (!state.profile.name.trim() || !state.profile.email.trim()) {
-        toast('Add your name and email first.');
-        navigate('you');
-        return;
-      }
-      const batch = emailQueue.slice(0, 3);
-      batch.forEach((entity) => {
-        const draft = renderLetter(entity, state.profile, {
-          todayIST: todayIST(),
-          includePhone: state.phoneOptIn.has(entity.id),
-        });
-        const links = buildMailLinks(entity.email, draft.subject, draft.body);
-        window.open(links.gmail, '_blank', 'noopener,noreferrer');
-      });
-      toast(`Opened ${batch.length} tabs (allow popups if blocked).`);
-    });
-  }
-
-  const csvBtn = document.getElementById('export-csv');
-  if (csvBtn && queue.length > 0) {
-    csvBtn.addEventListener('click', () => {
-      const csv = buildCsvExport(queue, state.profile, {
-        todayIST: todayIST(),
-        phoneOptIn: state.phoneOptIn,
-      });
-      downloadFile('chupcaller-drafts.csv', csv, 'text/csv;charset=utf-8');
-      toast('Downloaded chupcaller-drafts.csv');
-    });
-  }
-
-  document.getElementById('copy-auto-cli').addEventListener('click', () => {
-    copyText(document.getElementById('auto-cli').textContent, 'Copied commands');
-  });
-}
-
 function renderDevs() {
   const cfg = typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG : {};
+  const aiUrl = cfg.aiSetupRawUrl || 'https://raw.githubusercontent.com/parity-byte/chupcaller/main/AI-SETUP.md';
+  const aiPrompt = `Set up ChupCaller on my computer so I can stop loan spam without blocking job calls. Read ${aiUrl} and follow it one step at a time. Ask me before each step.`;
+
   stage.innerHTML = `
     <section class="wide-wrap view-enter">
-      <h1 class="step-title">For devs &amp; skeptical readers.</h1>
-      <p class="step-sub">Open DevTools &rarr; Network. Zero API calls leave your browser.</p>
+      <h1 class="step-title">For devs &amp; AI assistants.</h1>
+      <p class="step-sub">Zero backend, zero tracking. Open DevTools &rarr; Network to verify.</p>
 
       <div class="stack-cards">
         <div class="info-card">
+          <span class="tag tag-safe">Easiest if you're new</span>
+          <h2>Let an AI assistant set it up</h2>
+          <p>Paste this into Antigravity, Claude Code, Codex, Gemini CLI, or Cursor:</p>
+          <div class="code-box">
+            <pre id="ai-prompt">${escapeHtml(aiPrompt)}</pre>
+            <button type="button" class="mini-copy" id="copy-ai-prompt">Copy</button>
+          </div>
+        </div>
+
+        <div class="info-card">
           <h2>Run locally or on Android Termux</h2>
-          <p>Python 3.8+ standard library only. Reads the same 33 verified contacts.</p>
+          <p>Python 3.8+ standard library only. Same 33 verified contacts.</p>
           <div class="code-box">
             <pre id="dev-cli">python3 chupcaller.py list
 python3 chupcaller.py dnd
@@ -1025,8 +1061,7 @@ python3 chupcaller.py serve</pre>
         </div>
 
         <div class="info-card">
-          <h2>Verify the tests</h2>
-          <p>Checks JS/Python byte-for-byte parity, +91 formatting, job protection, XSS escaping, anti-defamation rules, leak check, bundle freshness, and headless Chrome E2E.</p>
+          <h2>Run all checks</h2>
           <div class="code-box">
             <pre id="dev-test">python3 scripts/build.py
 node --test tests/core.test.mjs
@@ -1039,7 +1074,7 @@ node tests/e2e.mjs</pre>
 
       <div class="two-col">
         <div class="info-card">
-          <h3>How contacts are chosen</h3>
+          <h3>How contacts are verified</h3>
           <p>
             Every entry in <code>data/india_entities.json</code> is a role-based mailbox verified on <strong>2026-12-29</strong> from an official <code>https://</code> policy page. No employee names, no phone numbers, no accusations.
           </p>
@@ -1047,7 +1082,7 @@ node tests/e2e.mjs</pre>
         <div class="info-card">
           <h3>Legal timing &amp; credits</h3>
           <p>
-            Letters cite each company's privacy policy today and update automatically to India's DPDP Act, 2023 on 13 May 2027
+            Drafts cite each company's privacy policy today and switch automatically to India's DPDP Act, 2023 on 13 May 2027
             (<a href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=2336151" target="_blank" rel="noopener noreferrer">PIB PRID 2336151</a>).
             MIT-licensed, adapted from <a href="${escapeHtml(cfg.upstreamUrl || 'https://github.com/gary23w/f-ck_data_brokers')}" target="_blank" rel="noopener noreferrer">gary23w/f-ck_data_brokers</a> (featured by SavvyNik).
           </p>
@@ -1058,7 +1093,7 @@ node tests/e2e.mjs</pre>
         <div class="row-gap">
           <a class="btn btn-text" href="#/">&larr; Home</a>
           <button type="button" class="btn btn-outline btn-sm" id="dev-clear">Clear saved data</button>
-          ${cfg.repoUrl ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(cfg.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub repo</a>` : ''}
+          ${cfg.repoUrl ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(cfg.repoUrl)}" target="_blank" rel="noopener noreferrer"><img class="btn-icon icon-ink" src="assets/icons/github.svg" alt="">GitHub</a>` : ''}
           ${cfg.linkedinUrl ? `<a class="btn btn-outline btn-sm" href="${escapeHtml(cfg.linkedinUrl)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>` : ''}
         </div>
         <a class="btn btn-primary" href="#/pick-type">Start user flow &rarr;</a>
@@ -1066,6 +1101,7 @@ node tests/e2e.mjs</pre>
     </section>
   `;
 
+  document.getElementById('copy-ai-prompt').addEventListener('click', () => copyText(aiPrompt, 'Copied AI setup prompt'));
   document.getElementById('copy-dev-cli').addEventListener('click', () => copyText(document.getElementById('dev-cli').textContent, 'Copied CLI'));
   document.getElementById('copy-dev-test').addEventListener('click', () => copyText(document.getElementById('dev-test').textContent, 'Copied tests'));
   document.getElementById('dev-clear').addEventListener('click', () => clearEverything());
@@ -1089,8 +1125,8 @@ function render() {
     case 'companies': renderCompanies(); break;
     case 'you': renderYou(); break;
     case 'send': renderSend(); break;
+    case 'send-faster': renderSendFaster(); break;
     case 'done': renderDone(); break;
-    case 'automate': renderAutomate(); break;
     case 'devs': renderDevs(); break;
     default: renderHome(); break;
   }

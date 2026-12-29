@@ -1,6 +1,8 @@
-// Edit your public links here (one place), then run `python3 scripts/build.py`.
+// Public links shown in the footer and For Devs page.
+// After editing, run `python3 scripts/build.py` to refresh app.bundle.js.
 const SITE_CONFIG = {
-  repoUrl: '',     // e.g. 'https://github.com/your-username/chupcaller'
-  linkedinUrl: '', // e.g. 'https://www.linkedin.com/in/your-handle'
+  repoUrl: 'https://github.com/parity-byte/chupcaller',
+  linkedinUrl: 'https://www.linkedin.com/in/parth-ag',
+  aiSetupRawUrl: 'https://raw.githubusercontent.com/parity-byte/chupcaller/main/AI-SETUP.md',
   upstreamUrl: 'https://github.com/gary23w/f-ck_data_brokers',
 };

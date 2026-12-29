@@ -25,26 +25,38 @@ python3 chupcaller.py serve
 
 and open `http://127.0.0.1:8765`. Each screen focuses on one task with minimal text:
 
-- **Landing (`#/`):** Interactive spam-quiet example plus direct doors for everyday users, batch automations, and devs/Termux.
+- **Landing (`#/`):** Custom illustration, interactive spam-quiet preview, and 3 clear doors: Guided setup, Send faster, and For devs & AI.
 - **Step 1 (`#/pick-type`):** Pick what calls you. `Keep job calls safe` is **ON** by default (Naukri and Lusha stay hidden).
 - **Step 2 (`#/sms`):** One-tap `1909` SMS links (`BLOCK 1` loans/banks, `BLOCK 3` education, `BLOCK PROMO`) stopping registered `140xx` calls without blocking OTPs or recruiters.
-- **Step 3 (`#/companies`):** Search, pick individual companies, or use `Select all` / `Clear` (global and per group). *Best to pick only companies you actually used.*
+- **Step 3 (`#/companies`):** Search, pick individual companies, or use `Select all` / `Clear` (global and per group). *Only pick companies you used.*
 - **Step 4 (`#/you`):** Name, email, and optional mobile with default `+91` prefix. Saving to `localStorage` is opt-in and OFF by default.
-- **Step 5 (`#/send`):** Per-company draft composer with live per-entity phone opt-in (default OFF), `Open in Gmail` / `Mail app`, **1-click Google Calendar (30d)** link, and `.ics` download (open once to add a 30-day alert in Apple or Outlook Calendar).
-- **Batch & Automation (`#/automate`):** `Open next 3 Gmail tabs`, `Download all drafts (CSV)`, zero-OAuth Google Calendar reminder guide, and an honest note about optional Google Sign-In.
-- **Devs & Skeptical Readers (`#/devs`):** Zero-network CSP check instructions, Termux CLI commands, test commands, and legal timing / upstream credits.
+- **Step 5 (`#/send`):** One-by-one draft composer with live per-company phone opt-in (default OFF), `Open in Gmail` / `Mail app`, **1-click Google Calendar (30d)** link, and `.ics` download (*open the downloaded file once for Apple or Outlook Calendar*).
+- **Send faster (`#/send-faster`, alias `#/automate`):** Popup-blocker-safe list of direct Gmail buttons (one tap per company, tracks what you opened), `Download spreadsheet` (Excel / Google Sheets), and `← Back to one-by-one` keeping the Step 5 progress bar and your exact queue spot.
+- **For devs & AI (`#/devs`):** Copy-paste AI assistant prompt, Terminal/Termux commands, test commands, and legal timing / upstream credits.
+
+## Or let an AI assistant set it up
+
+New to terminals or GitHub? Open Antigravity, Claude Code, Codex, Gemini CLI, or Cursor and paste:
+
+```text
+Set up ChupCaller on my computer so I can stop loan spam without blocking job calls. Read https://raw.githubusercontent.com/parity-byte/chupcaller/main/AI-SETUP.md and follow it one step at a time. Ask me before each step.
+```
+
+See [`AI-SETUP.md`](AI-SETUP.md) for the exact steps (including *"Going back / removing everything"*).
 
 ## Automations & Optional Google Sign-In
 
-Any Google Sign-In, auto-emailing, calendar sync, or reply reading feature would be **optional convenience only** — ChupCaller works 100% free with zero accounts.
+Any Google Sign-In / auto-sending feature is **optional convenience only** and marked *Coming soon* in the app — ChupCaller works 100% free with zero accounts.
 
-- **Works today with zero OAuth:** Batch-opening up to 3 pre-filled Gmail compose tabs (`#/automate`), CSV export for spreadsheets/mail merge, and direct Google Calendar event links (`https://calendar.google.com/calendar/render?...`) plus `.ics` reminders.
-- **Why there is no fake "Sign in with Google" button on the static site:** Sending mail (`gmail.send`) or reading replies (`gmail.readonly`) from a public web button requires Google's restricted-scope security review (CASA) to avoid scary unverified-app warnings. If you want automated Gmail sending or reply tracking using your own free Google Desktop OAuth / app password locally, use upstream [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers#gmail-with-google-sign-in) on your computer.
+- **Works today without signing in:** Direct 1-tap Gmail draft buttons on `#/send-faster` (browsers block multi-tab popup loops, so each company gets its own safe link), spreadsheet download (Excel / Google Sheets), and direct Google Calendar links plus `.ics` reminders.
+- **For power users today:** If you want local automated Gmail sending or reply tracking with your own Google Desktop OAuth / app password on your own laptop, see upstream [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers#gmail-with-google-sign-in).
 
-## Hosting, Links & Optional Analytics
+## Hosting on Vercel (Free Tier)
 
-- **Public links (`src/config.js`):** Add your `repoUrl` (GitHub) and `linkedinUrl` in [`src/config.js`](src/config.js), then rebuild with `python3 scripts/build.py`. Footer and `#/devs` links appear automatically once set.
-- **Strict CSP vs. Vercel Web Analytics:** By default, [`index.html`](index.html) enforces `connect-src 'self'` so **zero** external requests leave the user's browser — the strongest privacy promise for skeptical Reddit readers. If you deploy to Vercel and want basic dashboard traffic counts, note that enabling Vercel Web Analytics adds an external script request and would require loosening the CSP header/meta tag and disclosing it clearly in `#/devs` and this README.
+[`vercel.json`](vercel.json) is ready for Vercel's free static Edge CDN: zero serverless functions, `cleanUrls`, immutable caching for fonts/icons/images under `assets/`, and strict security headers matching `index.html`.
+
+- **Links (`src/config.js`):** Pre-configured with [`github.com/parity-byte/chupcaller`](https://github.com/parity-byte/chupcaller) and [`linkedin.com/in/parth-ag`](https://www.linkedin.com/in/parth-ag). Edit and run `python3 scripts/build.py` anytime.
+- **Strict privacy default:** `connect-src 'self'` keeps **zero** outbound requests. Adding Vercel Web Analytics later would add an external script request and require loosening CSP (disclosed here and on `#/devs`).
 
 ## Quick Start (Android Termux / Terminal)
 
@@ -106,5 +118,6 @@ MIT License — see [`LICENSE`](LICENSE). Adapted from patterns in [`gary23w/f-c
 
 - **Self-hosted fonts (SIL Open Font License 1.1):** `Bricolage Grotesque` and `Instrument Sans` under [`assets/fonts/`](assets/fonts/) (with license texts included).
 - **Icons (CC0-1.0):** `github.svg` and `gmail.svg` under [`assets/icons/`](assets/icons/).
-- **Background vector:** [`assets/bg-signal.svg`](assets/bg-signal.svg) (local inline-free SVG contours).
+- **Background vector & hero art:** [`assets/bg-signal.svg`](assets/bg-signal.svg) and [`assets/hero-filter.webp`](assets/hero-filter.webp).
+- **Author:** [Parth Agrawal (`parity-byte`)](https://github.com/parity-byte) · [LinkedIn](https://www.linkedin.com/in/parth-ag)
 

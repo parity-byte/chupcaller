@@ -174,11 +174,26 @@ test('buildCsvExport escapes quotes and omits phone unless opted in', () => {
   assert.match(csvNoPhone, /^"Company","Channel","To \/ Form URL","Subject","Body","Source URL"\r\n"Paisabazaar","email"/);
 });
 
-test('UI copy stays free of em dashes and DPDP preview toggle', () => {
+test('UI copy stays free of em dashes, DPDP preview toggle, and consumer jargon', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const appJs = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const configJs = readFileSync(new URL('../src/config.js', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /\u2014/, 'index.html should not contain em dashes');
   assert.doesNotMatch(appJs, /\u2014/, 'src/app.js should not contain em dashes');
+  assert.doesNotMatch(configJs, /\u2014/, 'src/config.js should not contain em dashes');
   assert.doesNotMatch(appJs, /Preview 13 May 2027/i, 'DPDP preview toggle must stay out of the UI');
   assert.doesNotMatch(appJs, /dev-drawer/i, 'Floating dev drawer must stay removed');
+  assert.doesNotMatch(appJs, /batch option|batch send|open next 3|restricted-scope|security audit|desktop oauth/i, 'Consumer UI must use plain language, not dev jargon');
+});
+
+test('Public links, AI setup guide, and Vercel static config are valid', () => {
+  const configJs = readFileSync(new URL('../src/config.js', import.meta.url), 'utf8');
+  assert.match(configJs, /https:\/\/github\.com\/parity-byte\/chupcaller/);
+  assert.match(configJs, /https:\/\/www\.linkedin\.com\/in\/parth-ag/);
+  const aiGuide = readFileSync(new URL('../AI-SETUP.md', import.meta.url), 'utf8');
+  assert.match(aiGuide, /parity-byte\/chupcaller/);
+  assert.match(aiGuide, /Going back/i);
+  const vercelCfg = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(vercelCfg.cleanUrls, true);
+  assert.ok(Array.isArray(vercelCfg.headers) && vercelCfg.headers.length >= 2);
 });

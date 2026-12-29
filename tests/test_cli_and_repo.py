@@ -84,7 +84,7 @@ class ChupCallerParityAndRepoTests(unittest.TestCase):
             if p.is_file()
             and ".git" not in p.parts
             and "__pycache__" not in p.parts
-            and p.suffix not in {".png", ".jpg", ".gif", ".ico"}
+            and p.suffix not in {".png", ".jpg", ".gif", ".ico", ".webp", ".woff2"}
         ]
         secret_shapes = {
             "user path": r"[A-Za-z]:\\{1,2}Users\\{1,2}[^\\\s<]|/(?:home|Users)/(?!runner/)[a-z][a-z0-9_.-]+/",
